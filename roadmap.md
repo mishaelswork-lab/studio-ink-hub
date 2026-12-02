@@ -1,8 +1,32 @@
 # Roadmap
 ## Current request
+- [ ] Repair remaining build errors and verify the preview
 - [ ] Assign permanent OG badges to the first 150 new artist profiles per Indian state
 - [ ] Replace the hero tagline with “Where art of tattoos gets a start” in defaults and saved settings
 - [ ] Remove exposed demo admin credentials and grant admin access after the support account exists
+- [ ] Verify the owner's newly registered/verified support account, grant admin through existing user_roles management, preserve audit records and verify permissions
+
+## Additional approved requirements — recorded only, implementation on hold
+Do not implement these features yet. Finish and verify the build repair, OG allocation and secure admin role work first. Then present an implementation plan for approval covering existing functionality, dependencies, database changes, risks and testing; do not duplicate working features.
+
+- [ ] Certificates page accessible to customers and artists through Profile Settings, linking to certification and professional training providers
+- [ ] Personalised tattoo aftercare popups and push notifications after completed bookings
+- [ ] Backend-stored customer and artist personas for personalised communication and artist discovery recommendations
+- [ ] Unified customer-first login screen with an option to switch to artist login
+- [ ] Fix all signup and registration issues
+- [ ] Artist pricing per square inch (₹/sq.in.) as the primary pricing indicator
+- [ ] Two-way booking ratings with strict role-based visibility
+- [ ] Mandatory in-app booking fee before booking confirmation
+- [ ] Remaining balance payable directly to the artist or through verified in-app payment
+- [ ] Up to 10% discount for eligible verified in-app QR/UPI payments
+- [ ] Artist earnings dashboard, withdrawal requests and bi-weekly payout processing
+
+### Required safeguards for later implementation
+- Preserve existing Razorpay safeguards; never trust frontend payment status or discount calculations.
+- Maintain a server-authoritative earnings ledger; separate direct artist payments from platform-collected payments.
+- Preserve RLS and user privacy; use additive, reversible database migrations.
+- Do not deploy or perform live financial operations without explicit approval.
+- Clarify discount eligibility/funding, rating visibility, payout calendar and provider capabilities in the plan before implementing financial changes.
 
 ## Launch readiness (going public)
 - [x] A1. Verify legal routes render publicly: /privacy, /terms, /grievance (all render, no page errors)

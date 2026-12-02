@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { SEO } from "@/lib/seo";
+import { ArtistStateSelect } from "@/components/artist/ArtistStateSelect";
+import { INDIAN_STATES_AND_UTS } from "@/lib/indiaStates";
 
 const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 24;
@@ -22,6 +24,7 @@ const UPLOADS_PER_WINDOW = 6;
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80, "Name is too long"),
+  state: z.enum(INDIAN_STATES_AND_UTS, { error: "Choose your state or union territory" }),
   studio_name: z.string().trim().max(80, "Studio name is too long"),
   specialty: z.string().trim().max(60, "Specialty is too long"),
   bio: z.string().trim().max(1500, "Bio must be 1500 characters or fewer"),
@@ -34,7 +37,7 @@ const ArtistProfileEditor = () => {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    name: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
+    name: "", state: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
   });
   const [images, setImages] = useState<string[]>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -48,6 +51,7 @@ const ArtistProfileEditor = () => {
     if (!artistProfile) return;
     setForm({
       name: artistProfile.name || "",
+      state: artistProfile.state || "",
       studio_name: artistProfile.studio_name || "",
       specialty: artistProfile.specialty || "",
       bio: artistProfile.bio || "",
@@ -162,6 +166,7 @@ const ArtistProfileEditor = () => {
     if (!artistProfile) return;
     const parsed = profileSchema.safeParse({
       name: form.name,
+      state: form.state,
       studio_name: form.studio_name,
       specialty: form.specialty,
       bio: form.bio,
@@ -184,6 +189,7 @@ const ArtistProfileEditor = () => {
     setSaving(true);
     const { data: saved, error } = await supabase.from("artists").update({
       name: parsed.data.name,
+      state: parsed.data.state,
       studio_name: parsed.data.studio_name || null,
       specialty: parsed.data.specialty || null,
       bio: parsed.data.bio || null,
@@ -288,6 +294,10 @@ const ArtistProfileEditor = () => {
 
         {/* Details */}
         <div className="space-y-4 mb-10">
+          <div>
+            <p className="text-sm text-muted-foreground mb-1">State or union territory</p>
+            <ArtistStateSelect value={form.state} onChange={state => setForm(p => ({ ...p, state }))} disabled={artistProfile.og_state_rank != null || saving} />
+          </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="ap-name">Name</label>

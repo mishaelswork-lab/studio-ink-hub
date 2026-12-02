@@ -7,11 +7,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { ArtistStateSelect } from "@/components/artist/ArtistStateSelect";
+import { INDIAN_STATES_AND_UTS } from "@/lib/indiaStates";
 
 const artistSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(255),
   password: z.string().min(8, "Password must be at least 8 characters").max(72),
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  state: z.enum(INDIAN_STATES_AND_UTS, { error: "Choose the artist's state or union territory" }),
   studio_name: z.string().trim().max(80),
   specialty: z.string().trim().max(60),
   bio: z.string().trim().max(1500),
@@ -19,7 +22,7 @@ const artistSchema = z.object({
   experience_years: z.number().int().min(0).max(70),
 });
 
-const emptyForm = { email: "", password: "", name: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0" };
+const emptyForm = { email: "", password: "", name: "", state: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0" };
 
 const AddArtistDialog = ({ onAdded }: { onAdded: () => void }) => {
   const [open, setOpen] = useState(false);
@@ -43,6 +46,15 @@ const AddArtistDialog = ({ onAdded }: { onAdded: () => void }) => {
       });
       if (res.error) throw new Error(res.error.message);
       if (res.data?.error) throw new Error(res.data.error);
+      // The existing account service creates a pending profile. Allocate its
+      // state through the existing admin RLS policy, without deploying a service.
+      const artistId = res.data?.artist?.id;
+      const stateResult = typeof artistId === "string"
+        ? await supabase.from("artists").update({ state: parsed.data.state }).eq("id", artistId).select("id").single()
+        : { error: new Error("Profile not returned") };
+      if (stateResult.error) {
+        toast.warning("Account created. The artist must choose their state in My Profile to complete OG allocation.");
+      }
       toast.success(`${parsed.data.name} can now sign in and complete their application`);
       setForm(emptyForm);
       setOpen(false);
@@ -85,6 +97,10 @@ const AddArtistDialog = ({ onAdded }: { onAdded: () => void }) => {
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="aa-spec">Specialty</label>
               <Input id="aa-spec" value={form.specialty} onChange={e => setForm(p => ({ ...p, specialty: e.target.value }))} placeholder="e.g. Japanese" className="bg-secondary border-border" />
             </div>
+          </div>
+          <div>
+            <p className="text-sm text-muted-foreground mb-1">State or union territory *</p>
+            <ArtistStateSelect value={form.state} onChange={state => setForm(p => ({ ...p, state }))} disabled={loading} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
