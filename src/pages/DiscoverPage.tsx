@@ -305,6 +305,8 @@ const DesignsFeed = () => {
       const { data } = await supabase
         .from("daily_designs")
         .select("*")
+        .eq("published", true)
+        .eq("active", true)
         .like("external_id", "pinterest:%")
         .order("fetched_at", { ascending: false })
         .limit(500);

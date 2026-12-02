@@ -11,6 +11,7 @@ const AddArtistDialog = lazy(() => import("@/components/admin/AddArtistDialog"))
 const PerfMetricsPanel = lazy(() => import("@/components/admin/PerfMetricsPanel"));
 const UsageHotspotsPanel = lazy(() => import("@/components/admin/UsageHotspotsPanel"));
 const PlatformSettingsPanel = lazy(() => import("@/components/admin/PlatformSettingsPanel"));
+const DesignVisibilityPanel = lazy(() => import("@/components/admin/DesignVisibilityPanel"));
 
 const adminTabs = [
   { id: "overview", label: "Overview", icon: BarChart3 },
@@ -20,6 +21,7 @@ const adminTabs = [
   { id: "reels", label: "Reels", icon: Film },
   { id: "moderation", label: "Moderation", icon: Shield },
   { id: "reports", label: "Design Reports", icon: Flag },
+  { id: "designs", label: "Discovery Designs", icon: Sparkles },
   { id: "ugc", label: "Content Reports", icon: Shield },
   { id: "featured", label: "Featured", icon: Sparkles },
   { id: "audit", label: "Audit Log", icon: ScrollText },
@@ -212,9 +214,9 @@ const AdminPanel = () => {
   };
 
   const handleReportAction = async (reportId: string, designId: string, action: "dismiss" | "remove") => {
-    if (!isAdmin) return;
+    if (!isAdmin || !user) return;
     if (action === "remove") {
-      const { error } = await supabase.from("daily_designs").delete().eq("id", designId);
+      const { error } = await supabase.from("daily_designs").update({ published: false, active: false }).eq("id", designId);
       if (error) { toast.error("Failed to remove design"); return; }
       await writeAudit("design_removed", "design", designId, adminNote[reportId] || undefined);
       toast.success("Design removed");
@@ -225,7 +227,7 @@ const AdminPanel = () => {
     await supabase.from("design_reports").update({
       status: action === "remove" ? "resolved" : "dismissed",
       admin_notes: adminNote[reportId] || null,
-      reviewed_by: user!.id,
+      reviewed_by: user.id,
       reviewed_at: new Date().toISOString(),
     }).eq("id", reportId);
     fetchData();
@@ -539,6 +541,10 @@ const AdminPanel = () => {
               </div>
             )}
           </div>
+        )}
+
+        {activeTab === "designs" && serverAdmin && (
+          <Suspense fallback={<p className="text-muted-foreground">Loading designs…</p>}><DesignVisibilityPanel /></Suspense>
         )}
 
         {activeTab === "reports" && (

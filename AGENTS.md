@@ -8,3 +8,4 @@
 - Public artist queries select and map only catalogue fields and read OG ranks defensively; missing server allocation never implies eligibility or requires editing generated types.
 - Public settings use an explicit group allowlist; certifications and reviews follow artist publication plus owner/admin access, while client telemetry is caller-bound and payload-validated in database policies to preserve anonymous diagnostics without unrestricted writes.
 - Featured promotion reads enforce active/unexpired publication eligibility; public media delivery uses stored URLs rather than bucket listing, with object SELECT reserved for owners/admins to preserve media upserts.
+- Discovery design publication is database-enforced through published/active controls; new imports default private, admin changes use the existing audit trigger, and moderation hides rather than deletes designs to preserve records.

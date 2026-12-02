@@ -1,0 +1,10 @@
+ALTER TABLE public.daily_designs ADD COLUMN published boolean NOT NULL DEFAULT false, ADD COLUMN active boolean NOT NULL DEFAULT true;
+UPDATE public.daily_designs SET published = true, active = true;
+COMMENT ON COLUMN public.daily_designs.published IS 'Admin-controlled publication; new imports remain private until explicitly published.';
+COMMENT ON COLUMN public.daily_designs.active IS 'Inactive designs are excluded from public discovery without deleting data.';
+GRANT SELECT ON public.daily_designs TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.daily_designs TO authenticated;
+GRANT ALL ON public.daily_designs TO service_role;
+ALTER POLICY "Designs viewable by everyone" ON public.daily_designs TO anon, authenticated USING (published = true AND active = true);
+CREATE POLICY "Admins manage discovery designs" ON public.daily_designs FOR ALL TO authenticated USING (public.has_role(auth.uid(), 'admin')) WITH CHECK (public.has_role(auth.uid(), 'admin'));
+CREATE TRIGGER audit_design_changes AFTER INSERT OR UPDATE OR DELETE ON public.daily_designs FOR EACH ROW EXECUTE FUNCTION public.log_table_change();

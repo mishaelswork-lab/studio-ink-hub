@@ -11,6 +11,23 @@ describe('Public discovery security regressions', () => {
     expect(data).toHaveLength(1);
   });
 
+  it('hides unpublished designs from guests', async () => {
+    const { data, error } = await anon.from('daily_designs').select('id').eq('published', false);
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it('hides inactive designs from guests even when published', async () => {
+    const { data, error } = await anon.from('daily_designs').select('id').eq('published', true).eq('active', false);
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it('rejects guest attempts to publish a design', async () => {
+    const { error } = await anon.from('daily_designs').insert({ external_id: 'forged-guest-publication', image_url: 'https://example.org/design.jpg', published: true });
+    expect(error?.code).toBe('42501');
+  });
+
   it('does not expose inactive featured promotions', async () => {
     const { data, error } = await anon.from('featured_artists').select('id').eq('active', false);
     expect(error).toBeNull();

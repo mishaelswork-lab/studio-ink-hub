@@ -43,6 +43,13 @@
       "when": 1796205121337,
       "tag": "0005_scope_featured_discovery_and_media_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796205744964,
+      "tag": "0006_design_publication_controls",
+      "breakpoints": true
     }
   ]
 }

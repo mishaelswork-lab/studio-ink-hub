@@ -499,33 +499,39 @@ export type Database = {
       }
       daily_designs: {
         Row: {
+          active: boolean
           description: string | null
           external_id: string
           fetched_at: string
           id: string
           image_url: string
           photographer: string | null
+          published: boolean
           source_url: string | null
           thumb_url: string | null
         }
         ComputedFields: never
         Insert: {
+          active?: boolean
           description?: string | null
           external_id: string
           fetched_at?: string
           id?: string
           image_url: string
           photographer?: string | null
+          published?: boolean
           source_url?: string | null
           thumb_url?: string | null
         }
         Update: {
+          active?: boolean
           description?: string | null
           external_id?: string
           fetched_at?: string
           id?: string
           image_url?: string
           photographer?: string | null
+          published?: boolean
           source_url?: string | null
           thumb_url?: string | null
         }
