@@ -15,6 +15,7 @@ const CinematicGallery = lazy(() =>
 import { shareLink } from "@/lib/share";
 import { SEO } from "@/lib/seo";
 import { toast } from "sonner";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const ArtistProfile = () => {
   const { id } = useParams();
@@ -131,6 +132,7 @@ const ArtistProfile = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-3xl md:text-4xl font-bold text-foreground">{name}</h1>
+                <ArtistOgBadge rank={(artist as typeof artist & { og_state_rank?: number | null }).og_state_rank} />
                 {hasVerifiedCert && <span className="text-xs bg-gold/10 text-gold px-2 py-0.5 rounded-full font-medium">Certified</span>}
               </div>
               <div className="flex gap-1">

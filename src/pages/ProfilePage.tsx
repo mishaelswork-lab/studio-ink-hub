@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { readConsent, recordConsent, resetConsent, type ConsentChoice } from "@/lib/consent";
 import { useDataSaver } from "@/hooks/useDataSaver";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const ProfilePage = () => {
   const { user, signOut } = useAuth();
@@ -206,7 +207,7 @@ const ProfilePage = () => {
                   <div key={artist.id} className="bg-card rounded-lg border border-border p-4 flex items-center gap-4">
                     <img src={artist.avatar_url || "https://via.placeholder.com/48"} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
                     <div className="flex-1 min-w-0">
-                      <Link to={`/artist/${artist.id}`} className="text-foreground font-medium hover:text-gold transition-colors">{artist.name}</Link>
+                      <div className="flex items-center gap-2"><Link to={`/artist/${artist.id}`} className="text-foreground font-medium hover:text-gold transition-colors">{artist.name}</Link><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
                       <p className="text-muted-foreground text-xs">{artist.specialty} · {artist.studio_name}</p>
                       <div className="flex items-center gap-1 mt-1">
                         <Star className="w-3 h-3 fill-gold text-gold" />

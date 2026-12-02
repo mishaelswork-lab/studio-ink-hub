@@ -54,7 +54,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
     push_notifications: true,
     maintenance_mode: false,
   },
-  content: { tagline: "Where tattoo becomes art", announcement: "" },
+  content: { tagline: "Where art of tattoos gets a start", announcement: "" },
 };
 
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {

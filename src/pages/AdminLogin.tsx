@@ -18,16 +18,15 @@ const AdminLogin = () => {
     try {
       const user = await guardedSignIn(email, password);
 
-      // Navigate immediately for snappy UX; verify role in parallel.
-      const rolePromise = supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
-      toast.success("Welcome, Admin!");
-      navigate("/admin/dashboard");
-      const { data: role } = await rolePromise;
+      const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
       if (!role) {
         await supabase.auth.signOut();
         toast.error("This account does not have admin access.");
         navigate("/admin/login");
+        return;
       }
+      toast.success("Welcome, Admin!");
+      navigate("/admin/dashboard");
     } catch (error: any) {
       toast.error(error.message || "Login failed");
     } finally {
@@ -47,7 +46,7 @@ const AdminLogin = () => {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="text-sm text-muted-foreground mb-1.5 block">Email</label>
-            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@artspace.com" className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground" />
+            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="artspacehelp@gmail.com" className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground" />
           </div>
           <div>
             <label className="text-sm text-muted-foreground mb-1.5 block">Password</label>
@@ -57,11 +56,6 @@ const AdminLogin = () => {
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
-        <div className="mt-4 p-3 rounded-md bg-secondary/50 border border-border">
-          <p className="text-muted-foreground text-xs text-center">
-            Test: <span className="text-gold">admin@artspace.com</span> / <span className="text-gold">admin123</span>
-          </p>
-        </div>
         <div className="mt-6 pt-6 border-t border-border text-center">
           <Link to="/login" className="text-sm text-muted-foreground hover:text-gold transition-colors">← Customer Login</Link>
         </div>

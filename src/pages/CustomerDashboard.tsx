@@ -10,6 +10,7 @@ import { ReviewDialog } from "@/components/ReviewDialog";
 import { MembershipBanner } from "@/components/MembershipBanner";
 import { useMembership } from "@/hooks/useMembership";
 import { toast } from "sonner";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const CustomerDashboard = () => {
   const { user, signOut } = useAuth();
@@ -260,7 +261,7 @@ const CustomerDashboard = () => {
                 <div className="flex items-center gap-3">
                   <img src={artist.avatar_url || "https://via.placeholder.com/48"} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
                   <div className="min-w-0">
-                    <p className="text-foreground font-medium truncate">{artist.name}</p>
+                    <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
                     <p className="text-muted-foreground text-xs truncate">{artist.specialty} · {artist.studio_name}</p>
                   </div>
                 </div>

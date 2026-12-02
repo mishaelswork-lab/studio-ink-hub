@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicArtists, artistStudios } from "@/hooks/usePublicArtists";
 import { Navbar } from "@/components/layout/Navbar";
 import { supabase } from "@/integrations/supabase/client";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const StudiosPage = () => {
   const { data: artists = [] } = usePublicArtists();
@@ -40,18 +41,21 @@ const StudiosPage = () => {
               <h2 className="font-heading text-lg font-semibold text-foreground">Featured Artists</h2>
             </div>
             <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-              {featured.map((f: any) => (
+              {featured.map((f: any) => {
+                const artistDetails = artists.find((artist) => artist.id === f.artists.id);
+                return (
                 <Link key={f.id} to={`/artist/${f.artists.id}`} className="flex-shrink-0 w-56 bg-gradient-to-br from-gold/10 to-card border border-gold/30 rounded-xl p-4 hover:border-gold/50 transition-colors">
                   <div className="flex items-center gap-3 mb-2">
                     <img src={f.artists.avatar_url || "https://via.placeholder.com/40"} alt={f.artists.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
                     <div className="min-w-0">
-                      <p className="text-foreground text-sm font-medium truncate">{f.artists.name}</p>
+                      <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{f.artists.name}</p><ArtistOgBadge compact rank={artistDetails?.og_state_rank} /></div>
                       <p className="text-gold text-xs truncate">{f.artists.specialty}</p>
                     </div>
                   </div>
                   <span className="text-[10px] uppercase tracking-wider text-gold">Featured</span>
                 </Link>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -87,7 +91,7 @@ const StudiosPage = () => {
                       <Link key={artist.id} to={`/artist/${artist.id}`} className="flex items-center gap-3 p-2 rounded-md hover:bg-surface-hover transition-colors">
                         <img src={artist.avatar} alt={artist.name} className="w-8 h-8 rounded-full object-cover border border-gold/20" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-foreground text-sm font-medium truncate">{artist.name}</p>
+                          <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
                           <p className="text-gold text-xs">{artist.specialty}</p>
                         </div>
                         <span className={`w-2 h-2 rounded-full ${artist.available ? "bg-emerald-500" : "bg-muted-foreground"}`} />
