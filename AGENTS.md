@@ -5,4 +5,4 @@
 - Same-user auth focus/token refresh events update the session without rehydrating editable profile data so unsaved rates are preserved.
 - Payment amounts, memberships, boosts and referral use are decided only by the payment functions from platform settings and verified gateway data; clients send gateway ids, never prices, so browsers cannot underpay or self-grant.
 - State-based OG eligibility is permanently allocated by a database trigger using a restricted atomic per-state counter; artist state options are shared across signup forms to keep allocation consistent.
-- Public artist queries read additive OG fields defensively and map only catalogue fields into listing data; missing server allocation never implies eligibility or requires editing generated types.
+- Public artist queries select and map only catalogue fields and read OG ranks defensively; missing server allocation never implies eligibility or requires editing generated types.

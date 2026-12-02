@@ -11,7 +11,7 @@ export function usePublicArtists() {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("artists")
-        .select("*")
+        .select("id,name,specialty,studio_name,avatar_url,portfolio_images,hourly_rate,rating,available,application_status,og_state_rank")
         .eq("application_status", "approved").eq("available", true);
       if (error) throw error;
       return (data || []).filter(isPublishedArtist).map(a => ({

@@ -22,7 +22,7 @@ const AdminLogin = () => {
       if (!role) {
         await supabase.auth.signOut();
         toast.error("This account does not have admin access.");
-        navigate("/admin/login");
+        navigate("/admin");
         return;
       }
       toast.success("Welcome, Admin!");
