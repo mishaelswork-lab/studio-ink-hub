@@ -1,5 +1,6 @@
 # Roadmap
 ## Current request
+- [x] Fix only the five selected security findings — scoped settings/certifications/reviews reads and caller-bound validated telemetry applied; quick scan no longer detects all five; management tool confirmed resolved; three unselected findings left unchanged
 - [x] Repair remaining build errors and verify the preview — build OK; desktop and 648px home checked without page errors
 - [x] Assign permanent OG badges to the first 150 new artist profiles per Indian state — atomic restricted counter/trigger applied; rollback-only tests verified ranks 1/150/151, independent states, immutability and deletion not releasing slots; UI helper tests passed
 - [x] Replace the hero tagline with “Where art of tattoos gets a start” in defaults and saved settings — saved setting corrected and browser-verified
@@ -7,6 +8,7 @@
 - [x] Verify the owner's newly registered/verified support account, grant admin through existing user_roles management, preserve audit records and verify permissions — exactly one admin role; one protected role-change audit; all four existing moderation audit records preserved; signed-in verify-admin, dashboard and audit reads passed; counter access denied
 
 ### Verification limits
+- Selected security fixes: 126 tests passed, four credential-gated payment tests skipped; rollback-only guest/customer/pending-artist/published-artist/admin permission tests passed with no sample records remaining. Signed-in Profile → Studios → Artist Profile checked; forged monitoring ownership denied; build OK. Deep penetration testing was not performed.
 - 109 automated tests passed; four credential-gated signed-in payment tests skipped, not claimed as passed.
 - OG allocation occurs at profile creation with state, or the first state selection for legacy profiles; no historical states guessed and no slots reused. Admin Add Artist and My Profile collect state. Full fresh artist-account creation and concurrent database stress tests were not run in this turn.
 - Public desktop/mobile home and signed-out admin denial checked; signed-in support admin dashboard and Add Artist state selection checked without creating an extra account.

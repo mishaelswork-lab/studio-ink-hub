@@ -1081,6 +1081,7 @@ export type Database = {
           event: string
           id: string
           meta: NonNullable<Json>
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1089,6 +1090,7 @@ export type Database = {
           event: string
           id?: string
           meta?: NonNullable<Json>
+          user_id?: string | null
         }
         Update: {
           category?: string
@@ -1096,6 +1098,7 @@ export type Database = {
           event?: string
           id?: string
           meta?: NonNullable<Json>
+          user_id?: string | null
         }
         Relationships: []
       }

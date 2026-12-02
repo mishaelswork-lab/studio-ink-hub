@@ -37,13 +37,12 @@ const PRIVATE_TABLES = [
   "consent_records",
   "outreach_leads",
   "featured_requests",
-  "artist_certifications",
   "perf_metrics",
   "usage_events",
 ] as const;
 
 /** Tables that are intentionally world-readable (public catalogue content). */
-const PUBLIC_TABLES = ["artists", "reels", "daily_designs", "featured_artists"] as const;
+const PUBLIC_TABLES = ["artists", "reels", "daily_designs", "featured_artists", "artist_certifications", "reviews"] as const;
 
 const FAKE_ID = "00000000-0000-0000-0000-000000000001";
 
