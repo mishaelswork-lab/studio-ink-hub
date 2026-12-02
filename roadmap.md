@@ -1,5 +1,8 @@
 # Roadmap
 ## Current request
+- [x] Tighten featured-artist and media-listing findings — applied 0005_scope_featured_discovery_and_media_listing; fresh quick scan confirms both gone; 131 automated tests passed / four credential-gated payment tests skipped; rollback-only guest/customer/published-artist/pending-artist/admin permission checks passed; real anonymous public storage video playback and signed-in owner listing/upload/upsert/delete passed; fixture cleanup confirmed
+- [x] Fresh deep scan completed — two Error and three Warning findings reported outside this request's policy scope; left unchanged. Scan started before edits per scanner requirement; quick scan after migration validates these policy fixes
+- [ ] Restrict daily designs to published/active content — blocked pending owner approval for explicit visibility controls; actual schema has neither publication nor active fields, so no inferred status or invented columns
 - [x] Fix only the five selected security findings — scoped settings/certifications/reviews reads and caller-bound validated telemetry applied; quick scan no longer detects all five; management tool confirmed resolved; three unselected findings left unchanged
 - [x] Repair remaining build errors and verify the preview — build OK; desktop and 648px home checked without page errors
 - [x] Assign permanent OG badges to the first 150 new artist profiles per Indian state — atomic restricted counter/trigger applied; rollback-only tests verified ranks 1/150/151, independent states, immutability and deletion not releasing slots; UI helper tests passed
@@ -8,6 +11,7 @@
 - [x] Verify the owner's newly registered/verified support account, grant admin through existing user_roles management, preserve audit records and verify permissions — exactly one admin role; one protected role-change audit; all four existing moderation audit records preserved; signed-in verify-admin, dashboard and audit reads passed; counter access denied
 
 ### Verification limits
+- Current discovery security: designs have no publication/active fields and remain unchanged pending owner decision; 89 designs and two original media files preserved, no temporary records left. Public browser checks show 30 guest designs / 89 signed-in designs and playing reels without page errors. Artist/admin rules were tested with rollback-only database roles, not signed-in artist/admin browser sessions. Preview build reports build OK; no manual production build, publication or financial operation performed.
 - Selected security fixes: 126 tests passed, four credential-gated payment tests skipped; rollback-only guest/customer/pending-artist/published-artist/admin permission tests passed with no sample records remaining. Signed-in Profile → Studios → Artist Profile checked; forged monitoring ownership denied; build OK. Deep penetration testing was not performed.
 - 109 automated tests passed; four credential-gated signed-in payment tests skipped, not claimed as passed.
 - OG allocation occurs at profile creation with state, or the first state selection for legacy profiles; no historical states guessed and no slots reused. Admin Add Artist and My Profile collect state. Full fresh artist-account creation and concurrent database stress tests were not run in this turn.

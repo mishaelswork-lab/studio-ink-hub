@@ -36,6 +36,13 @@
       "when": 1796203665159,
       "tag": "0004_scope_selected_public_reads_and_telemetry",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796205121337,
+      "tag": "0005_scope_featured_discovery_and_media_listing",
+      "breakpoints": true
     }
   ]
 }
