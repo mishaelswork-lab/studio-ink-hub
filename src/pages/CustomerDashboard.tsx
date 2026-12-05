@@ -184,7 +184,7 @@ const CustomerDashboard = () => {
                       </div>
                       <div className="flex flex-col items-end gap-2">
                         <span className={`px-3 py-1 rounded-full text-xs font-medium ${booking.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : "bg-gold/10 text-gold"}`}>{booking.status}</span>
-                        {booking.cover_charge_paid && <span className="text-xs text-emerald-400">{isMember ? "₹250 paid" : "₹500 paid"}</span>}
+                        {booking.cover_charge_paid && <span className="text-xs text-emerald-400">"Cover charge paid"</span>}
                       </div>
                     </div>
                   </div>
