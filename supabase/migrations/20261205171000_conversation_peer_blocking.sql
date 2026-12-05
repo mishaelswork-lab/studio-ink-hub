@@ -1,6 +1,6 @@
 -- Conversation participants can block/unblock their peer regardless of which side they are on.
-CREATE OR REPLACE FUNCTION public.is_conversation_peer_blocked(p_conversation_id uuid)
-RETURNS boolean
+CREATE OR REPLACE FUNCTION public.get_conversation_block_state(p_conversation_id uuid)
+RETURNS TABLE(blocked_by_me boolean, blocked_by_peer boolean)
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
@@ -34,10 +34,9 @@ BEGIN
     RAISE EXCEPTION 'Not a conversation participant' USING ERRCODE = '42501';
   END IF;
 
-  RETURN EXISTS (
-    SELECT 1 FROM public.user_blocks
-    WHERE blocker_id = v_user_id AND blocked_id = v_peer_id
-  );
+  RETURN QUERY SELECT
+    EXISTS (SELECT 1 FROM public.user_blocks WHERE blocker_id = v_user_id AND blocked_id = v_peer_id),
+    EXISTS (SELECT 1 FROM public.user_blocks WHERE blocker_id = v_peer_id AND blocked_id = v_user_id);
 END;
 $$;
 
@@ -91,7 +90,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.is_conversation_peer_blocked(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_conversation_block_state(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.toggle_conversation_peer_block(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_conversation_peer_blocked(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_conversation_block_state(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.toggle_conversation_peer_block(uuid) TO authenticated;
