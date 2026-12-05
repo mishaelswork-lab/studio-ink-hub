@@ -8,8 +8,8 @@ export type UploadFolder = "portfolio" | "reels" | "avatars";
 
 const extOf = (file: File) => {
   const fromName = file.name.split(".").pop()?.toLowerCase();
-  if (fromName && fromName.length <= 5) return fromName;
-  return file.type.split("/")[1] || "bin";
+  const ext = fromName && fromName.length <= 5 ? fromName : file.type.split("/")[1] || "bin";
+  return ext === "jpeg" ? "jpg" : ext;
 };
 
 async function s3Upload(file: File, folder: UploadFolder, ownerId: string): Promise<string | null> {
