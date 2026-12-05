@@ -15,7 +15,7 @@ export default defineTool({
     const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    let q = supabase.from("artists").select("id, name, styles, studio_name, city, hourly_rate, bio, state, og_state_rank").limit(limit ?? 20);
+    const q = supabase.from("artists").select("id, name, styles, studio_name, city, hourly_rate, bio, state, og_state_rank").limit(limit ?? 20);
     
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
