@@ -97,7 +97,7 @@ const LoginPage = () => {
       await guardedSendOtp(fullPhone);
       setOtpSent(true);
       toast.success("OTP sent to your phone!");
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(errorMessage(error, "Failed to send OTP"));
     } finally {
       setLoading(false);
@@ -112,7 +112,7 @@ const LoginPage = () => {
       await guardedVerifyOtp(fullPhone, otp);
       toast.success("Phone verified! Welcome!");
       await routeAfterLogin();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(errorMessage(error, "OTP verification failed"));
     } finally {
       setLoading(false);
@@ -133,7 +133,7 @@ const LoginPage = () => {
       if (result.redirected) return;
       toast.success("Welcome!");
       await routeAfterLogin();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(errorMessage(error, "Sign-in failed"));
       setLoading(false);
     }
