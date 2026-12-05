@@ -48,7 +48,7 @@ const ArtistProfile = () => {
       .channel(`artist-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "artists", filter: `id=eq.${id}` }, (payload) => {
         if ((payload.new as any).status !== "active" || !(payload.new as any).available) setDbArtist(null);
-        else setDbArtist((prev: any) => ({ ...prev, ...(payload.new as object) }));
+        else setDbArtist((prev: any) => prev ? ({ ...prev, status: (payload.new as any).status, available: (payload.new as any).available }) : prev);
         const wasAvail = (payload.old as any)?.available;
         const isAvail = (payload.new as any)?.available;
         if (wasAvail !== isAvail) toast.info(isAvail ? "Artist is now available" : "Artist marked unavailable");
