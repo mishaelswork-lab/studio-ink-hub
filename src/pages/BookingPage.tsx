@@ -9,12 +9,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 
-declare global {
-  interface Window {
-    Razorpay: any;
-  }
-}
-
 const BookingPage = () => {
   const { artistId } = useParams();
   const navigate = useNavigate();
@@ -143,7 +137,7 @@ const BookingPage = () => {
         name: "Tart",
         description: `Booking cover charge - ${artistName}`,
         order_id: orderRes.data.order_id,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayPaymentResponse) => {
           const verification = await supabase.functions.invoke("verify-razorpay-payment", {
             body: {
               razorpay_order_id: response.razorpay_order_id,
@@ -165,7 +159,9 @@ const BookingPage = () => {
         modal: { ondismiss: () => setPaying(false) },
       };
 
-      const rzp = new window.Razorpay(options);
+      const RazorpayCheckout = window.Razorpay;
+      if (!RazorpayCheckout) throw new Error("Secure checkout is unavailable");
+      const rzp = new RazorpayCheckout(options);
       rzp.open();
     } catch (error: any) {
       toast.error(error.message || "Booking failed");
