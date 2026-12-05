@@ -1,5 +1,5 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Camera, ArrowLeft, Mail, Phone, User as UserIcon, Heart, Star, Trash2, Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { readConsent, recordConsent, resetConsent, type ConsentChoice } from "@/
 import { useDataSaver } from "@/hooks/useDataSaver";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
+import { usePublicArtists } from "@/hooks/usePublicArtists";
 
 const ProfilePage = () => {
   const { user, signOut } = useAuth();
@@ -26,7 +27,9 @@ const ProfilePage = () => {
 
   // Favorites state (merged in)
   const [favorites, setFavorites] = useState<any[]>([]);
-  const [favArtists, setFavArtists] = useState<any[]>([]);
+  const [favoriteArtistIds, setFavoriteArtistIds] = useState<string[]>([]);
+  const { data: publicArtists = [] } = usePublicArtists();
+  const favArtists = useMemo(() => publicArtists.filter(artist => favoriteArtistIds.includes(artist.id)), [publicArtists, favoriteArtistIds]);
   const [favReels, setFavReels] = useState<any[]>([]);
   const [favDesigns, setFavDesigns] = useState<any[]>([]);
   const [favTab, setFavTab] = useState<"artists" | "reels" | "designs">("artists");
@@ -35,7 +38,7 @@ const ProfilePage = () => {
     if (!user) return;
     (async () => {
       const [profRes, favsRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("favorites").select("*").eq("user_id", user.id),
       ]);
       setProfile(profRes.data);
@@ -46,12 +49,11 @@ const ProfilePage = () => {
       const reelIds = favs.filter(f => f.item_type === "reel").map(f => f.item_id);
       const designIds = favs.filter(f => f.item_type === "design").map(f => f.item_id);
 
-      const [aRes, rRes, dRes] = await Promise.all([
-        supabase.from("artists").select("*").in("id", artistIds),
+      setFavoriteArtistIds(artistIds);
+      const [rRes, dRes] = await Promise.all([
         supabase.from("reels").select("*, artists(name, avatar_url)").in("id", reelIds),
         supabase.from("designs").select("id,title,image_url,description,style,placement,artist_id,created_at").eq("is_public", true).in("id", designIds),
       ]);
-      setFavArtists(aRes.data || []);
       setFavReels(rRes.data || []);
       setFavDesigns(dRes.data || []);
       setLoading(false);
@@ -62,7 +64,7 @@ const ProfilePage = () => {
     const { error } = await supabase.from("favorites").delete().eq("user_id", user!.id).eq("item_type", itemType).eq("item_id", itemId);
     if (error) { toast.error("Failed to remove"); return; }
     setFavorites(prev => prev.filter(f => !(f.item_type === itemType && f.item_id === itemId)));
-    if (itemType === "artist") setFavArtists(prev => prev.filter(a => a.id !== itemId));
+    if (itemType === "artist") setFavoriteArtistIds(prev => prev.filter(id => id !== itemId));
     if (itemType === "reel") setFavReels(prev => prev.filter(r => r.id !== itemId));
     if (itemType === "design") setFavDesigns(prev => prev.filter(d => d.id !== itemId));
     toast.success("Removed from favorites");
@@ -80,7 +82,7 @@ const ProfilePage = () => {
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from("reels-videos").getPublicUrl(path);
       const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-      await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("user_id", user.id);
+      await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
       setProfile((prev: any) => ({ ...prev, avatar_url: avatarUrl }));
       toast.success("Profile picture updated!");
     } catch (err: any) {
@@ -205,10 +207,10 @@ const ProfilePage = () => {
                 {favArtists.length === 0 && <p className="text-muted-foreground text-sm">No favorite artists yet.</p>}
                 {favArtists.map(artist => (
                   <div key={artist.id} className="bg-card rounded-lg border border-border p-4 flex items-center gap-4">
-                    <img src={artist.avatar_url || "https://via.placeholder.com/48"} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
+                    <img src={artist.avatar} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2"><Link to={`/artist/${artist.id}`} className="text-foreground font-medium hover:text-gold transition-colors">{artist.name}</Link><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
-                      <p className="text-muted-foreground text-xs">{artist.specialty} · {artist.studio_name}</p>
+                      <p className="text-muted-foreground text-xs">{artist.specialty} · {artist.studioName}</p>
                       <div className="flex items-center gap-1 mt-1">
                         <Star className="w-3 h-3 fill-gold text-gold" />
                         <span className="text-xs text-foreground">{artist.rating}</span>
