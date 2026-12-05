@@ -136,15 +136,14 @@ const ArtistProfileEditor = () => {
           toast.error(`Photo rejected: ${check.reason || "must be tattoo or art work"}`);
           continue;
         }
-        const { data: item, error } = await supabase.from("portfolio_items")
-          .insert({ artist_id: artistProfile.id, media_url: path, media_type: "image", approved: false })
-          .select("id")
-          .single();
-        if (error) {
+        const { data: registration, error } = await supabase.functions.invoke("artist-portfolio-register", {
+          body: { media_url: path, media_type: "image" },
+        });
+        if (error || !registration?.item?.id) {
           await supabase.storage.from("portfolio-private").remove([path]);
-          throw error;
+          throw new Error(registration?.error || error?.message || "Portfolio registration failed");
         }
-        added.push({ id: item.id, path, url });
+        added.push({ id: registration.item.id, path, url });
       } catch {
         toast.error("Upload failed. Please try again.");
       }
