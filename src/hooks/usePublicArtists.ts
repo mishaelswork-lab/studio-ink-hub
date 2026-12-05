@@ -11,6 +11,7 @@ type PublicArtist = {
   avatar_url: string | null;
   hourly_rate: number;
   rating: number;
+  review_count: number;
   available: boolean;
   portfolio: string[];
   studioName: string;
@@ -38,7 +39,7 @@ export function usePublicArtists() {
         studioName: a.studio_name || "Independent artist",
         studioId: a.studio_name || "Independent artist",
         avatar: a.avatar_url || "/placeholder.svg",
-        reviewCount: 0,
+        reviewCount: a.review_count,
       }));
     },
   });
