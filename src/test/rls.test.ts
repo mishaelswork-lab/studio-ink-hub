@@ -166,7 +166,7 @@ describe.skipIf(!integrationEnabled || !testEmail || !testPassword)("RLS: signed
     expect(error).toBeNull();
     expect(data.session).toBeTruthy();
     userId = data.user!.id;
-    authed = createClient(url, key, {
+    authed = createClient(testUrl, testKey, {
       auth: { persistSession: false },
       global: { headers: { Authorization: `Bearer ${data.session!.access_token}` } },
     });
@@ -175,7 +175,7 @@ describe.skipIf(!integrationEnabled || !testEmail || !testPassword)("RLS: signed
   it("cannot activate lifetime membership directly (₹399 without paying)", async () => {
     const { error } = await authed
       .from("memberships")
-      .insert({ user_id: userId, plan: "premium", amount: 399, status: "active" } as never);
+      .insert({ user_id: userId, plan: "lifetime", amount: 399, status: "active", started_at: new Date().toISOString(), expires_at: null } as never);
     expect(error).not.toBeNull();
   });
 
