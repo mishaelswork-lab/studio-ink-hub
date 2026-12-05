@@ -35,7 +35,6 @@ type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]
 type ArtistRow = TableRow<"artists">;
 type BookingWithRelations = TableRow<"bookings"> & {
   artists: Pick<ArtistRow, "name"> | null;
-  design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
 };
 type ReelWithArtist = TableRow<"reels"> & { artists: Pick<ArtistRow, "name"> | null };
 type FeaturedArtistWithArtist = TableRow<"featured_artists"> & {
@@ -87,7 +86,7 @@ const AdminPanel = () => {
     if (!serverAdmin) return;
     const [artistsRes, bookingsRes, reelsRes, paymentsRes, flaggedRes, auditRes, fArtRes, ugcRes] = await Promise.all([
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
-      supabase.from("bookings").select("*, artists(name), design_requests(brief, placement, size_description)").order("created_at", { ascending: false }),
+      supabase.from("bookings").select("*, artists(name)").order("created_at", { ascending: false }),
       supabase.from("reels").select("*").order("created_at", { ascending: false }),
       supabase.from("payments").select("*").eq("status", "captured"),
       supabase.from("reels").select("*, artists(name)").in("moderation_status", ["flagged", "pending"]).order("created_at", { ascending: false }),
@@ -461,7 +460,7 @@ const AdminPanel = () => {
                       <tr key={b.id} className="border-b border-border last:border-0 hover:bg-secondary/30 transition-colors">
                         <td className="p-4 text-foreground text-sm">{b.customer_id.slice(0, 8)}</td>
                         <td className="p-4 text-muted-foreground text-sm">{new Date(b.starts_at).toLocaleString("en-IN")}</td>
-                        <td className="p-4 text-gold text-sm">{b.design_requests?.brief || "—"}</td>
+                        <td className="p-4 text-gold text-sm">{b.artists?.name || "—"}</td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.cover_charge_paid ? "bg-emerald-500/10 text-emerald-400" : "bg-destructive/10 text-destructive"}`}>{b.cover_charge_paid ? "Paid" : "Unpaid"}</span></td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : b.status === "pending" ? "bg-gold/10 text-gold" : b.status === "completed" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{b.status}</span></td>
                       </tr>
