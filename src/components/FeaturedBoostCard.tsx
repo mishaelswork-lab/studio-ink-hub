@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { canSellDigitalGoods } from "@/lib/platform";
 import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 
-const BOOST_PRICE = 500; // ₹500 / 30-day featured slot
 
 declare global {
   interface Window { Razorpay: any }
@@ -27,6 +27,9 @@ type FeaturedPlacement = { active: boolean; expires_at: string };
 
 export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
+  const boostPrice = settings.pricing.featured_boost_price;
+  const boostDays = settings.pricing.featured_boost_days;
   const [existing, setExisting] = useState<FeaturedPlacement | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -85,7 +88,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
           amount: order.amount,
           currency: order.currency,
           name: "Tart",
-          description: "Featured Artist Boost — 30 days",
+          description: `Featured Artist Boost — ${boostDays} days`,
           order_id: order.order_id,
           prefill: { email: user.email },
           theme: { color: "#c9a96e" },
@@ -149,7 +152,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
         <h3 className="font-heading text-foreground font-semibold">Get Featured</h3>
       </div>
       <p className="text-muted-foreground text-sm mb-4">
-        Appear above regular search results in your area for 30 days. Your boost activates immediately after verified ₹500 payment.
+        Appear above regular search results in your area for {boostDays} days. Your boost activates immediately after verified payment.
       </p>
 
       {existing ? (
@@ -166,7 +169,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
         <div className="space-y-3">
           <Button variant="gold" className="w-full gap-2" onClick={submitPaid} disabled={submitting}>
             <Crown className="w-4 h-4" />
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : `Pay ₹${BOOST_PRICE} & Get Featured (30 days)`}
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : `Pay ₹${boostPrice} & Get Featured (${boostDays} days)`}
           </Button>
           <p className="text-muted-foreground text-xs text-center">
             Need a custom deal? <a href={mailto("Featured placement enquiry")} className="text-gold hover:underline">Contact {SUPPORT_EMAIL}</a>.
