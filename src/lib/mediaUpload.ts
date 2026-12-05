@@ -39,12 +39,18 @@ async function s3Upload(file: File, folder: UploadFolder, ownerId: string): Prom
 }
 
 async function supabaseUpload(file: File, folder: UploadFolder, ownerId: string): Promise<string> {
-  const path = `${folder}/${ownerId}/${Date.now()}.${extOf(file)}`;
-  const { error } = await supabase.storage.from("reels-videos").upload(path, file);
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) throw new Error("Authentication required for private media upload");
+
+  const bucket = folder === "reels" ? "portfolio-reels" : "portfolio-private";
+  const path = `${authData.user.id}/${ownerId}/${Date.now()}-${crypto.randomUUID()}.${extOf(file)}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  });
   if (error) throw error;
-  const { data } = supabase.storage.from("reels-videos").getPublicUrl(path);
-  logUsage("media", "supabase-upload", { folder, size: file.size, type: file.type });
-  return data.publicUrl;
+  logUsage("media", "supabase-private-upload", { folder, size: file.size, type: file.type });
+  return path;
 }
 
 /** Upload a file and return its public URL (CloudFront when S3 is configured). */
