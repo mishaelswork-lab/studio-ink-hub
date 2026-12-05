@@ -39,16 +39,19 @@ Deno.serve(async (req: Request) => {
   const admin = adminClient();
   const { data: conversation, error: conversationError } = await admin
     .from("conversations")
-    .select("id,customer_id,artists(user_id)")
+    .select("id,customer_id,artist_id")
     .eq("id", conversationId)
     .maybeSingle();
   if (conversationError) return json({ error: "Could not load conversation" }, 500);
   if (!conversation) return json({ ok: true, skipped: "conversation-not-found" });
 
-  const artistRelation = conversation.artists;
-  const artistUserId = Array.isArray(artistRelation)
-    ? artistRelation[0]?.user_id
-    : artistRelation?.user_id;
+  const { data: artist, error: artistError } = await admin
+    .from("artists")
+    .select("user_id")
+    .eq("id", conversation.artist_id)
+    .maybeSingle();
+  if (artistError) return json({ error: "Could not load artist recipient" }, 500);
+  const artistUserId = artist?.user_id;
   const customerId = conversation.customer_id;
   if (!customerId || !artistUserId || (senderId !== customerId && senderId !== artistUserId)) {
     return json({ error: "Not a conversation participant" }, 403);
