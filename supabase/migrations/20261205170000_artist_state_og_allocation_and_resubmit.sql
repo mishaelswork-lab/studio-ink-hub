@@ -147,9 +147,11 @@ BEGIN
     RAISE EXCEPTION 'Only returned applications can be resubmitted' USING ERRCODE = '42501';
   END IF;
 
-  SELECT count(*) INTO v_photo_count
+  SELECT count(DISTINCT media_url) INTO v_photo_count
   FROM public.portfolio_items
-  WHERE artist_id = v_artist.id;
+  WHERE artist_id = v_artist.id
+    AND media_url IS NOT NULL
+    AND length(trim(media_url)) > 0;
   IF v_photo_count < 2 THEN
     RAISE EXCEPTION 'At least two portfolio photos are required' USING ERRCODE = '22023';
   END IF;
