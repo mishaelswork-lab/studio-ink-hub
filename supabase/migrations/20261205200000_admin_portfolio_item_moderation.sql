@@ -1,6 +1,27 @@
 -- Admin-only moderation for new portfolio items added by already-active artists.
 -- New media remains private until this audited decision approves it.
 
+-- Track rejected items separately so they do not reappear as pending forever.
+ALTER TABLE public.portfolio_items
+  ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'pending';
+
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.portfolio_items'::regclass
+      AND conname = 'portfolio_items_moderation_status_check'
+  ) THEN
+    ALTER TABLE public.portfolio_items
+      ADD CONSTRAINT portfolio_items_moderation_status_check
+      CHECK (moderation_status IN ('pending', 'approved', 'rejected'));
+  END IF;
+END;
+$;
+
+UPDATE public.portfolio_items
+SET moderation_status = CASE WHEN approved IS TRUE THEN 'approved' ELSE 'pending' END;
+
 CREATE OR REPLACE FUNCTION public.admin_review_portfolio_item(
   p_item_id uuid,
   p_decision text,
@@ -39,12 +60,13 @@ BEGIN
     RAISE EXCEPTION 'Pending portfolio item for an active artist not found' USING ERRCODE = 'P0002';
   END IF;
 
-  IF v_item.approved IS TRUE THEN
-    RAISE EXCEPTION 'Portfolio item is already approved' USING ERRCODE = 'P0001';
+  IF v_item.moderation_status <> 'pending' OR v_item.approved IS TRUE THEN
+    RAISE EXCEPTION 'Portfolio item is not pending moderation' USING ERRCODE = 'P0001';
   END IF;
 
   UPDATE public.portfolio_items
-  SET approved = (p_decision = 'approve')
+  SET approved = (p_decision = 'approve'),
+      moderation_status = CASE WHEN p_decision = 'approve' THEN 'approved' ELSE 'rejected' END
   WHERE id = p_item_id;
 
   INSERT INTO public.admin_audit_log(admin_id, action, target_type, target_id, reason, metadata)
