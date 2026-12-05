@@ -31,7 +31,7 @@ export const useMembership = () => {
   // re-read it so the UI stays in sync after a chat starts.
   const incrementChatCount = async () => {
     if (!user || isMember) return;
-    const { data: prof } = await supabase.from("profiles").select("chat_count").eq("user_id", user.id).maybeSingle();
+    const { data: prof } = await supabase.from("profiles").select("chat_count").eq("id", user.id).maybeSingle();
     setChatCount(prof?.chat_count ?? 0);
   };
 
