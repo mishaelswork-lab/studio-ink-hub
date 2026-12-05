@@ -1,13 +1,13 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useParams, Link } from "react-router-dom";
-import { Star, MapPin, Clock, ArrowLeft, Heart, MessageSquare, Share2, Award, Flag, Ban } from "lucide-react";
+import { Star, MapPin, Clock, ArrowLeft, Heart, MessageSquare, Share2, Award, Flag } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useFavorite } from "@/hooks/useFavorite";
-import { useBlock } from "@/hooks/useBlock";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import { ReportDialog } from "@/components/safety/ReportDialog";
 const CinematicGallery = lazy(() =>
   import("@/components/CinematicGallery").then(m => ({ default: m.CinematicGallery }))
@@ -15,27 +15,49 @@ const CinematicGallery = lazy(() =>
 import { shareLink } from "@/lib/share";
 import { SEO } from "@/lib/seo";
 import { toast } from "sonner";
-import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
+import type { Database } from "@/integrations/supabase/types";
+
+type PublicArtist = {
+  id: string;
+  status: string;
+  og_state_rank: number | null;
+  featured: boolean;
+  featured_priority: number | null;
+  name: string;
+  specialty: string | null;
+  studio_name: string | null;
+  avatar_url: string | null;
+  hourly_rate: number;
+  experience_years?: number | null;
+  bio?: string | null;
+  rating: number;
+  review_count: number;
+  available: boolean;
+  portfolio: string[];
+};
+type ArtistReview = Pick<Database["public"]["Tables"]["reviews"]["Row"], "rating" | "comment" | "created_at">;
+type ArtistCertification = Database["public"]["Tables"]["artist_certifications"]["Row"];
 
 const ArtistProfile = () => {
   const { id } = useParams();
   const { user } = useAuth();
-  const [dbArtist, setDbArtist] = useState<any>(null);
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [certs, setCerts] = useState<any[]>([]);
+  const [dbArtist, setDbArtist] = useState<PublicArtist | null>(null);
+  const [reviews, setReviews] = useState<ArtistReview[]>([]);
+  const [certs, setCerts] = useState<ArtistCertification[]>([]);
   const [loading, setLoading] = useState(true);
   const { isFavorite, toggle: toggleFav, loading: favLoading } = useFavorite("artist", id);
   const [reportOpen, setReportOpen] = useState(false);
-  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.user_id);
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
     const fetchAll = async () => {
-      const [{ data: art }, { data: revs }, { data: certData }] = await Promise.all([
-        supabase.from("artists").select("*").eq("id", id).eq("application_status", "approved").eq("available", true).maybeSingle(),
+      const [{ data: mediaData, error: mediaError }, { data: revs }, { data: certData }] = await Promise.all([
+        supabase.functions.invoke("public-artist-discovery", { body: { artist_id: id } }),
         supabase.from("reviews").select("rating, comment, created_at").eq("artist_id", id).order("created_at", { ascending: false }).limit(10),
         supabase.from("artist_certifications").select("*").eq("artist_id", id).order("created_at", { ascending: false }),
       ]);
+      if (mediaError) toast.error("Could not load artist profile");
+      const art = !mediaError ? (mediaData?.artists || [])[0] || null : null;
       setDbArtist(art);
       setReviews(revs || []);
       setCerts(certData || []);
@@ -46,10 +68,12 @@ const ArtistProfile = () => {
     const channel = supabase
       .channel(`artist-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "artists", filter: `id=eq.${id}` }, (payload) => {
-        if ((payload.new as any).application_status !== "approved" || !(payload.new as any).available) setDbArtist(null);
-        else setDbArtist((prev: any) => ({ ...prev, ...(payload.new as object) }));
-        const wasAvail = (payload.old as any)?.available;
-        const isAvail = (payload.new as any)?.available;
+        const next = payload.new as Database["public"]["Tables"]["artists"]["Row"];
+        const previous = payload.old as Partial<Database["public"]["Tables"]["artists"]["Row"]>;
+        if (next.status !== "active" || !next.available) setDbArtist(null);
+        else setDbArtist(prev => prev ? ({ ...prev, status: next.status, available: next.available }) : prev);
+        const wasAvail = previous.available;
+        const isAvail = next.available;
         if (wasAvail !== isAvail) toast.info(isAvail ? "Artist is now available" : "Artist marked unavailable");
       })
       .subscribe();
@@ -85,7 +109,7 @@ const ArtistProfile = () => {
   const bio = artist.bio;
   const hourlyRate = artist.hourly_rate;
   const avatarUrl = artist.avatar_url || "/placeholder.svg";
-  const portfolio: string[] = artist.portfolio_images || [];
+  const portfolio: string[] = artist.portfolio || [];
   const available = artist.available;
   const artistId = artist.id;
   const hasCerts = certs.length > 0;
@@ -99,7 +123,7 @@ const ArtistProfile = () => {
     image: avatarUrl,
     description: bio,
     address: { "@type": "PostalAddress", addressCountry: "IN" },
-    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: reviews.length || 1 } : undefined,
+    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: artist.review_count } : undefined,
     worksFor: { "@type": "Organization", name: studioName },
     offers: { "@type": "Offer", price: hourlyRate, priceCurrency: "INR" },
   };
@@ -132,7 +156,8 @@ const ArtistProfile = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-3xl md:text-4xl font-bold text-foreground">{name}</h1>
-                <ArtistOgBadge rank={(artist as typeof artist & { og_state_rank?: number | null }).og_state_rank} />
+                <ArtistOgBadge rank={artist.og_state_rank} />
+                {artist.featured && <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-gold">Featured</span>}
                 {hasVerifiedCert && <span className="text-xs bg-gold/10 text-gold px-2 py-0.5 rounded-full font-medium">Certified</span>}
               </div>
               <div className="flex gap-1">
@@ -149,11 +174,6 @@ const ArtistProfile = () => {
                     <Flag className="w-5 h-5 text-muted-foreground" />
                   </button>
                 )}
-                {user && dbArtist?.user_id && dbArtist.user_id !== user.id && (
-                  <button onClick={toggleBlock} disabled={blockLoading} className="p-2 rounded-full hover:bg-card transition-colors" aria-label={isBlocked ? "Unblock this artist" : "Block this artist"} title={isBlocked ? "Unblock" : "Block"}>
-                    <Ban className={`w-5 h-5 ${isBlocked ? "text-destructive" : "text-muted-foreground"}`} />
-                  </button>
-                )}
               </div>
             </div>
             <ReportDialog open={reportOpen} onOpenChange={setReportOpen} contentType="artist" contentId={artistId} label="artist" />
@@ -161,7 +181,7 @@ const ArtistProfile = () => {
             <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-4">
               <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{studioName}</span>
               <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{experience}</span>
-              <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" />{rating}</span>
+              <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" />{artist.review_count > 0 ? rating.toFixed(1) : "New"}</span>
               <span className={`flex items-center gap-1 ${available ? "text-emerald-400" : "text-destructive"}`}>
                 <span className={`w-2 h-2 rounded-full ${available ? "bg-emerald-400" : "bg-destructive"} animate-pulse`} />
                 {available ? "Available now" : "Unavailable"}
