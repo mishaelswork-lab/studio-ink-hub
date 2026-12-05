@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Database, Json } from "@/integrations/supabase/types";
 
 type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type PaymentRow = Pick<TableRow<"payments">, "id" | "booking_id" | "customer_id" | "artist_id" | "amount_minor" | "currency" | "payment_type" | "status" | "provider" | "provider_order_id" | "provider_payment_id" | "created_at">;
 type BookingWithRelations = TableRow<"bookings"> & {
   profiles: Pick<TableRow<"profiles">, "display_name"> | null;
   design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
@@ -59,7 +60,7 @@ const ArtistDashboard = () => {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
   const [reels, setReels] = useState<TableRow<"reels">[]>([]);
-  const [payments, setPayments] = useState<TableRow<"payments">[]>([]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [certs, setCerts] = useState<TableRow<"artist_certifications">[]>([]);
   const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }>>([]);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -73,7 +74,7 @@ const ArtistDashboard = () => {
       const [bookingsRes, reelsRes, paymentsRes, certsRes, availabilityRes] = await Promise.all([
         supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
-        supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "captured"),
+        supabase.from("payments").select("id,booking_id,customer_id,artist_id,amount_minor,currency,payment_type,status,provider,provider_order_id,provider_payment_id,created_at").eq("artist_id", artistProfile.id).eq("status", "captured"),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_availability").select("weekday,start_time,end_time,is_active").eq("artist_id", artistProfile.id).order("weekday"),
       ]);
