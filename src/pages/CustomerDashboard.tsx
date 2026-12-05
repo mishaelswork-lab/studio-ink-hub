@@ -15,10 +15,11 @@ import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import type { Database } from "@/integrations/supabase/types";
 
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
-type DesignRequestRow = Database["public"]["Tables"]["design_requests"]["Row"];
+type DesignRequestRecord = Database["public"]["Tables"]["design_requests"]["Row"];
+type DesignRequestRow = Pick<DesignRequestRecord, "id" | "brief" | "status" | "created_at" | "placement">;
 type BookingWithRelations = Database["public"]["Tables"]["bookings"]["Row"] & {
   artists: Pick<ArtistRow, "name" | "avatar_url" | "studio_name" | "specialty"> | null;
-  design_requests: Pick<DesignRequestRow, "brief" | "placement" | "size_description"> | null;
+  design_requests: Pick<DesignRequestRecord, "brief" | "placement" | "size_description"> | null;
 };
 
 const CustomerDashboard = () => {
