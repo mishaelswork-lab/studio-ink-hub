@@ -100,14 +100,19 @@ const ArtistDashboard = () => {
         supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "captured"),
-        supabase.from("consultations").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
+        supabase.from("conversations").select("id, customer_id, created_at, design_requests(brief)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_availability").select("weekday,start_time,end_time,is_active").eq("artist_id", artistProfile.id).order("weekday"),
       ]);
       setBookings(bookingsRes.data || []);
       setReels(reelsRes.data || []);
       setPayments(paymentsRes.data || []);
-      setConsultations(consultationsRes.data || []);
+      const withPeers = await Promise.all((consultationsRes.data || []).map(async chat => {
+        const { data: peer } = await supabase.rpc("conversation_peer", { p_conversation_id: chat.id });
+        const row = Array.isArray(peer) ? peer[0] : peer;
+        return { ...chat, peer_name: row?.peer_name || "Customer" };
+      }));
+      setConsultations(withPeers);
       setCerts(certsRes.data || []);
       const { data: mediaData, error: mediaError } = await supabase.functions.invoke("artist-portfolio-media");
       if (mediaError) {
