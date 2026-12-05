@@ -95,7 +95,7 @@ const CustomerDashboard = () => {
     return Number.isNaN(date.getTime()) ? null : date;
   };
 
-  const bookingBrief = (booking: any) =>
+  const bookingBrief = (booking: { design_requests?: { brief?: string | null } | null }) =>
     String(booking.design_requests?.brief || "Booking request").replace(/^\[(Tattoo|Piercing)\]\s*/i, "");
 
   const formatBookingDate = (date: Date) =>
