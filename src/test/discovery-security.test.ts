@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
-const anon = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+const testUrl = process.env.SUPABASE_TEST_URL;
+const testKey = process.env.SUPABASE_TEST_ANON_KEY;
+const anon = createClient(testUrl || "http://127.0.0.1:54321", testKey || "test-anon-key",
   { auth: { persistSession: false } });
 
-describe('Public discovery security regressions', () => {
+describe.skipIf(!testUrl || !testKey)('Public discovery security regressions (disposable Supabase only)', () => {
   it('allows guests to read only public designs', async () => {
     const { data, error } = await anon.from('designs').select('id').eq('is_public', true).limit(1);
     expect(error).toBeNull();
