@@ -20,39 +20,32 @@ export const useBlockedUsers = () => {
   return blocked;
 };
 
-/** Block / unblock a single user. */
-export const useBlock = (targetUserId?: string | null) => {
+/** Block / unblock an artist by its public artist id; the database resolves the private owner id. */
+export const useBlock = (artistId?: string | null) => {
   const { user } = useAuth();
   const [isBlocked, setIsBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!user || !targetUserId) { setIsBlocked(false); return; }
+    if (!user || !artistId) { setIsBlocked(false); return; }
     let cancelled = false;
-    supabase.from("user_blocks").select("id")
-      .eq("blocker_id", user.id).eq("blocked_id", targetUserId).maybeSingle()
-      .then(({ data }) => { if (!cancelled) setIsBlocked(!!data); });
+    supabase.rpc("is_artist_blocked", { p_artist_id: artistId })
+      .then(({ data, error }) => { if (!cancelled && !error) setIsBlocked(data === true); });
     return () => { cancelled = true; };
-  }, [user, targetUserId]);
+  }, [user, artistId]);
 
   const toggle = useCallback(async () => {
     if (!user) { toast.error("Please sign in first"); return; }
-    if (!targetUserId) return;
-    if (targetUserId === user.id) { toast.error("You cannot block yourself"); return; }
+    if (!artistId) return;
     setLoading(true);
-    if (isBlocked) {
-      const { error } = await supabase.from("user_blocks").delete()
-        .eq("blocker_id", user.id).eq("blocked_id", targetUserId);
-      if (error) toast.error("Could not unblock");
-      else { setIsBlocked(false); toast.success("Unblocked"); }
-    } else {
-      const { error } = await supabase.from("user_blocks")
-        .insert({ blocker_id: user.id, blocked_id: targetUserId });
-      if (error) toast.error("Could not block");
-      else { setIsBlocked(true); toast.success("Blocked. You will no longer see their content or receive messages."); }
+    const { data, error } = await supabase.rpc("toggle_artist_block", { p_artist_id: artistId });
+    if (error) toast.error(error.message || "Could not update block");
+    else {
+      setIsBlocked(data === true);
+      toast.success(data ? "Blocked. You will no longer see their content or receive messages." : "Unblocked");
     }
     setLoading(false);
-  }, [user, targetUserId, isBlocked]);
+  }, [user, artistId]);
 
   return { isBlocked, toggle, loading };
 };
