@@ -12,8 +12,29 @@ interface Props {
   showChatTrigger?: boolean;
 }
 
+type RazorpayPaymentResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayCheckoutOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: { email?: string | null };
+  theme: { color: string };
+  handler: (response: RazorpayPaymentResponse) => void | Promise<void>;
+  modal?: { ondismiss?: () => void };
+};
+
 declare global {
-  interface Window { Razorpay: any }
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => { open: () => void };
+  }
 }
 
 const loadRazorpay = () =>
@@ -53,7 +74,9 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
       }
 
       await new Promise<void>((resolve, reject) => {
-        const rzp = new window.Razorpay({
+        const RazorpayCheckout = window.Razorpay;
+        if (!RazorpayCheckout) { reject(new Error("Secure checkout is unavailable")); return; }
+        const rzp = new RazorpayCheckout({
           key: order.key_id,
           amount: order.amount,
           currency: order.currency,
@@ -63,7 +86,7 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
           prefill: { email: user.email },
           theme: { color: "#c9a96e" },
           modal: { ondismiss: () => reject(new Error("cancelled")) },
-          handler: async (resp: any) => {
+          handler: async (resp: RazorpayPaymentResponse) => {
             try {
               const verification = await supabase.functions.invoke("verify-razorpay-payment", {
                 body: {
