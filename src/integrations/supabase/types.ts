@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      consultations: {
+        Row: {
+          id: string
+          customer_id: string
+          artist_id: string
+          design_description: string
+          reference_images: string[]
+          status: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          customer_id: string
+          artist_id: string
+          design_description: string
+          reference_images?: string[]
+          status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          customer_id?: string
+          artist_id?: string
+          design_description?: string
+          reference_images?: string[]
+          status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      consultation_messages: {
+        Row: {
+          id: string
+          consultation_id: string
+          sender_id: string
+          message: string | null
+          image_url: string | null
+          read_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          consultation_id: string
+          sender_id: string
+          message?: string | null
+          image_url?: string | null
+          read_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          consultation_id?: string
+          sender_id?: string
+          message?: string | null
+          image_url?: string | null
+          read_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       admin_audit_log: {
         Row: {
           action: string
@@ -1284,6 +1347,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_artist_consultation: {
+        Args: { p_artist_user_id: string; p_description: string }
+        Returns: string
+      }
       admin_list_designs: {
         Args: Record<PropertyKey, never>
         Returns: {
