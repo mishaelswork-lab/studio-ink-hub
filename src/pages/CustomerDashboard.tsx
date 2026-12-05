@@ -1,7 +1,7 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarDays, Clock, MapPin, Search, Star, Bell, LogOut, Compass, Heart, MessageSquare, Crown } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Search, Bell, LogOut, Compass, Heart, MessageSquare, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,13 +10,21 @@ import { ReviewDialog } from "@/components/ReviewDialog";
 import { MembershipBanner } from "@/components/MembershipBanner";
 import { useMembership } from "@/hooks/useMembership";
 import { toast } from "sonner";
+import type { Database } from "@/integrations/supabase/types";
+
+type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
+type DesignRequestRow = Database["public"]["Tables"]["design_requests"]["Row"];
+type BookingWithRelations = Database["public"]["Tables"]["bookings"]["Row"] & {
+  artists: Pick<ArtistRow, "name" | "avatar_url" | "studio_name" | "specialty"> | null;
+  design_requests: Pick<DesignRequestRow, "brief" | "placement" | "size_description"> | null;
+};
 
 const CustomerDashboard = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [artists, setArtists] = useState<any[]>([]);
-  const [designRequests, setDesignRequests] = useState<any[]>([]);
+  const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
+  const [artists, setArtists] = useState<ArtistRow[]>([]);
+  const [designRequests, setDesignRequests] = useState<DesignRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [notifiedBookings, setNotifiedBookings] = useState<Set<string>>(new Set());
   const { isMember, chatsRemaining } = useMembership();
@@ -206,7 +214,7 @@ const CustomerDashboard = () => {
                 <div key={request.id} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-foreground text-sm font-medium line-clamp-1">{request.brief || "Design request"}</p>
-                    <p className="text-muted-foreground text-xs mt-0.5">{new Date(request.created_at).toLocaleDateString("en-IN")}{request.placement ? ` · ${request.placement}` : ""}</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">{request.created_at ? new Date(request.created_at).toLocaleDateString("en-IN") : "Date unavailable"}{request.placement ? ` · ${request.placement}` : ""}</p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-xs bg-gold/10 text-gold">{request.status}</span>
                 </div>
@@ -232,10 +240,7 @@ const CustomerDashboard = () => {
                   </div>
                 </div>
                 <div className="flex items-center justify-between mt-3">
-                  <div className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-gold text-gold" />
-                    <span className="text-foreground text-sm">{artist.rating}</span>
-                  </div>
+                  <span className="text-emerald-400 text-xs">Available for bookings</span>
                   <span className="text-muted-foreground text-xs">₹{artist.hourly_rate}/hr</span>
                 </div>
               </Link>
