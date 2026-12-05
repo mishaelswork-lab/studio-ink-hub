@@ -11,6 +11,7 @@ const AddArtistDialog = lazy(() => import("@/components/admin/AddArtistDialog"))
 const PerfMetricsPanel = lazy(() => import("@/components/admin/PerfMetricsPanel"));
 const UsageHotspotsPanel = lazy(() => import("@/components/admin/UsageHotspotsPanel"));
 const PlatformSettingsPanel = lazy(() => import("@/components/admin/PlatformSettingsPanel"));
+const DesignVisibilityPanel = lazy(() => import("@/components/admin/DesignVisibilityPanel"));
 
 const adminTabs = [
   { id: "overview", label: "Overview", icon: BarChart3 },
@@ -20,6 +21,7 @@ const adminTabs = [
   { id: "reels", label: "Reels", icon: Film },
   { id: "moderation", label: "Moderation", icon: Shield },
   { id: "reports", label: "Design Reports", icon: Flag },
+  { id: "designs", label: "Discovery Designs", icon: Sparkles },
   { id: "ugc", label: "Content Reports", icon: Shield },
   { id: "featured", label: "Featured", icon: Sparkles },
   { id: "audit", label: "Audit Log", icon: ScrollText },
@@ -544,6 +546,10 @@ const AdminPanel = () => {
               </div>
             )}
           </div>
+        )}
+
+        {activeTab === "designs" && serverAdmin && (
+          <Suspense fallback={<p className="text-muted-foreground">Loading designs…</p>}><DesignVisibilityPanel /></Suspense>
         )}
 
         {activeTab === "reports" && (
