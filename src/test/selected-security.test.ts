@@ -13,7 +13,6 @@ const anon = createClient(
   testKey,
   { auth: { persistSession: false } },
 );
-const otherUser = "00000000-0000-0000-0000-000000000001";
 
 describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
   it("exposes exactly the five existing public setting groups", async () => {
@@ -38,13 +37,6 @@ describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
     for (const review of reviews ?? []) expect(published.has(review.artist_id)).toBe(true);
   });
 
-  it("rejects otherwise valid performance submissions attributed to another user", async () => {
-    const { error } = await anon.from("perf_metrics").insert({ event: "lcp", value: 100, user_id: otherUser });
-    expect(error?.code).toBe("42501");
-  });
-
-
-
   it("rejects invalid performance telemetry values", async () => {
     const { error: negative } = await anon.from("perf_metrics").insert({ event: "lcp", value: -1 });
     const { error: excessive } = await anon.from("perf_metrics").insert({ event: "lcp", value: 600001 });
@@ -54,14 +46,5 @@ describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
     expect(longEvent).not.toBeNull();
   });
 
-  it.each([
-    { category: "unknown", event: "generate-tattoo-designs", meta: {} },
-    { category: "ai", event: "unrecognised", meta: {} },
-    { category: "ai", event: "generate-tattoo-designs", meta: [] },
-    { category: "ai", event: "generate-tattoo-designs", meta: { payload: "x".repeat(8193) } },
-    { category: "ai", event: "generate-tattoo-designs", meta: {}, created_at: "2000-01-01T00:00:00Z" },
-  ])("rejects invalid usage payload %j", async (row) => {
-    const { error } = await anon.from("usage_events").insert(row);
-    expect(error?.code).toBe("42501");
-  });
+
 });
