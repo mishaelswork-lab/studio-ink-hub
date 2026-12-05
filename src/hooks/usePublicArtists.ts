@@ -34,7 +34,7 @@ export function usePublicArtists() {
         studioName: a.studio_name || "Independent artist",
         studioId: a.studio_name || "Independent artist",
         avatar: a.avatar_url || "/placeholder.svg",
-        reviewCount: 0,
+        reviewCount: a.reviewCount,
       }));
     },
   });
