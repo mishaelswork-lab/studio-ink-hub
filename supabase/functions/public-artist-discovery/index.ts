@@ -51,6 +51,23 @@ Deno.serve(async (req: Request) => {
   const artistIds = (artists || []).map(a => a.id);
   if (!artistIds.length) return json({ artists: [] });
 
+  // Aggregate only approved reviews on the server. Never trust a client-supplied
+  // artist rating or expose unapproved review content through public discovery.
+  const { data: approvedReviews, error: reviewsError } = await admin
+    .from("reviews")
+    .select("artist_id,rating")
+    .in("artist_id", artistIds)
+    .eq("status", "approved");
+  if (reviewsError) return json({ error: "Could not load approved artist ratings" }, 500);
+
+  const ratingTotals = new Map<string, { sum: number; count: number }>();
+  for (const review of approvedReviews || []) {
+    const current = ratingTotals.get(review.artist_id) || { sum: 0, count: 0 };
+    current.sum += Number(review.rating) || 0;
+    current.count += 1;
+    ratingTotals.set(review.artist_id, current);
+  }
+
   const { data: items, error: itemsError } = await admin
     .from("portfolio_items")
     .select("artist_id,media_url")
@@ -87,6 +104,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.storage.from("portfolio-private").createSignedUrl(avatarUrl, 60 * 30);
       avatarUrl = !error && data?.signedUrl ? data.signedUrl : null;
     }
+    const rating = ratingTotals.get(artist.id) || { sum: 0, count: 0 };
     result.push({
       id: artist.id,
       status: artist.status || "active",
@@ -98,7 +116,8 @@ Deno.serve(async (req: Request) => {
       hourly_rate: artist.hourly_rate,
       bio: artist.bio,
       experience_years: artist.experience_years,
-      rating: 0,
+      rating: rating.count ? Math.round((rating.sum / rating.count) * 10) / 10 : 0,
+      review_count: rating.count,
       available: artist.available,
       portfolio,
     });
