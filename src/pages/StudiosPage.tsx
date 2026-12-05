@@ -48,7 +48,7 @@ const StudiosPage = () => {
                   <div className="flex items-center gap-3 mb-2">
                     <img src={artist.avatar} alt={artist.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
                     <div className="min-w-0">
-                      <p className="text-foreground text-sm font-medium truncate">{artist.name}</p>
+                      <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
                       <p className="text-gold text-xs truncate">{artist.specialty}</p>
                     </div>
                   </div>
@@ -90,7 +90,7 @@ const StudiosPage = () => {
                       <Link key={artist.id} to={`/artist/${artist.id}`} className="flex items-center gap-3 p-2 rounded-md hover:bg-surface-hover transition-colors">
                         <img src={artist.avatar} alt={artist.name} className="w-8 h-8 rounded-full object-cover border border-gold/20" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-foreground text-sm font-medium truncate">{artist.name}</p>
+                          <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
                           <p className="text-gold text-xs">{artist.specialty}</p>
                         </div>
                         <span className={`w-2 h-2 rounded-full ${artist.available ? "bg-emerald-500" : "bg-muted-foreground"}`} />
