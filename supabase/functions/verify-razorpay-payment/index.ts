@@ -39,11 +39,17 @@ Deno.serve(async (req) => {
       { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
     );
     const signatureBytes = hexToBytes(suppliedSignature);
-    if (!signatureBytes || !await crypto.subtle.verify(
-      "HMAC", key, signatureBytes, new TextEncoder().encode(`${orderId}|${paymentId}`),
-    )) {
-      return json({ error: "Invalid payment signature" }, 400);
+    let signatureValid = false;
+    if (signatureBytes) {
+      // Copy into a dedicated ArrayBuffer so WebCrypto accepts it under
+      // current Deno/TypeScript BufferSource definitions.
+      const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
+      new Uint8Array(signatureBuffer).set(signatureBytes);
+      signatureValid = await crypto.subtle.verify(
+        "HMAC", key, signatureBuffer, new TextEncoder().encode(`${orderId}|${paymentId}`),
+      );
     }
+    if (!signatureValid) return json({ error: "Invalid payment signature" }, 400);
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const { data: paymentRow, error: lookupError } = await admin.from("payments")
