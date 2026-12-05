@@ -5,6 +5,7 @@ Target backend: Tartspace Supabase project ufvabnxcpxhusbdgunmb.
 ## Verified against the live database
 
 - The artists table has no rating, application_status, or portfolio_images columns. Artist approval uses status; portfolio media is stored separately in portfolio_items.
+- profiles.id is the auth.users foreign key and the owner key used by live RLS; profiles.user_id is a nullable legacy column. The branch now uses profiles.id for profile reads and chat quota updates.
 - public.has_role(p_user_id, p_role) returns true only when p_user_id = auth.uid().
 - private.users_blocked_between(p_user_a, p_user_b) returns false unless the caller is one of the two users in the pair.
 - public.designs uses is_public; there is no daily_designs table.
