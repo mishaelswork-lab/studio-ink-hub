@@ -45,7 +45,7 @@ const ArtistProfileEditor = () => {
   const [form, setForm] = useState({
     name: "", state: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
   });
-  const [images, setImages] = useState<Array<{ id: string; path: string; url: string }>>([]);
+  const [images, setImages] = useState<Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }>>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -70,7 +70,7 @@ const ArtistProfileEditor = () => {
       try {
         const { data, error } = await supabase.functions.invoke("artist-portfolio-media");
         if (error) throw error;
-        const loaded = (data?.portfolio || []) as Array<{ id: string; path: string; url: string; approved: boolean }>;
+        const loaded = (data?.portfolio || []) as Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }>;
         const avatarUrl = data?.avatar_url || null;
         if (!cancelled) {
           setImages(loaded);
@@ -122,7 +122,7 @@ const ArtistProfileEditor = () => {
     setUploading(true);
     const { uploadMedia } = await import("@/lib/mediaUpload");
     const { moderateImage } = await import("@/lib/moderate");
-    const added: Array<{ id: string; path: string; url: string }> = [];
+    const added: Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }> = [];
 
     for (const file of files.slice(0, MAX_PHOTOS)) {
       if (!validateFile(file) || !throttleOk()) continue;
@@ -143,7 +143,7 @@ const ArtistProfileEditor = () => {
           await supabase.storage.from("portfolio-private").remove([path]);
           throw new Error(registration?.error || error?.message || "Portfolio registration failed");
         }
-        added.push({ id: registration.item.id, path, url });
+        added.push({ id: registration.item.id, path, url, approved: false, moderation_status: "pending" });
       } catch {
         toast.error("Upload failed. Please try again.");
       }
@@ -408,6 +408,9 @@ const ArtistProfileEditor = () => {
             {images.map((img, i) => (
               <div key={img.id} className="relative aspect-square rounded-lg overflow-hidden border border-border group">
                 <img src={img.url} alt={`Portfolio work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+                <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[10px] text-foreground">
+                  {img.moderation_status === "approved" ? "Approved" : img.moderation_status === "rejected" ? "Rejected" : "Pending review"}
+                </span>
                 <button
                   onClick={() => handleRemove(img.id, img.path)}
                   aria-label={`Remove photo ${i + 1}`}
