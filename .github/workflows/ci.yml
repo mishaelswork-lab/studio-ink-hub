@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - main
-      - audit/launch-readiness-2026-11-27
+      - "audit/**"
 
 permissions:
   contents: read
