@@ -47,7 +47,7 @@ BEGIN
   IF NOT v_is_member THEN
     SELECT COALESCE(p.chat_count, 0) INTO v_chat_count
     FROM public.profiles p
-    WHERE p.user_id = v_customer_id
+    WHERE p.id = v_customer_id
     FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Customer profile not found' USING ERRCODE = 'P0002';
@@ -66,7 +66,7 @@ BEGIN
   RETURNING id INTO v_conversation_id;
 
   IF NOT v_is_member THEN
-    UPDATE public.profiles SET chat_count = COALESCE(chat_count, 0) + 1 WHERE user_id = v_customer_id;
+    UPDATE public.profiles SET chat_count = COALESCE(chat_count, 0) + 1 WHERE id = v_customer_id;
   END IF;
 
   RETURN v_conversation_id;
