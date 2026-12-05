@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     .in("artist_id", allowedIds).order("created_at", { ascending: true });
   if (itemsError) return json({ error: "Could not load application media" }, 500);
 
-  const portfolios: Record<string, Array<{ id: string; url: string; approved: boolean }>> = {};
+  const portfolios: Record<string, Array<{ id: string; url: string; approved: boolean; caption: string | null }>> = {};
   for (const item of items || []) {
     if (statusByArtist.get(item.artist_id) === "active" && item.approved === true) continue;
     let mediaUrl = item.media_url;
