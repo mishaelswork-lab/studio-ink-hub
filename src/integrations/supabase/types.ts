@@ -178,6 +178,22 @@ export type Database = {
         }
         Relationships: []
       }
+      artist_state_og_counters: {
+        Row: {
+          signup_count: number
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          signup_count?: number
+          state: string
+        }
+        Update: {
+          signup_count?: number
+          state?: string
+        }
+        Relationships: []
+      }
       artists: {
         Row: {
           available: boolean
@@ -191,9 +207,11 @@ export type Database = {
           hourly_rate: number
           id: string
           name: string | null
+          og_state_rank: number | null
           rejection_reason: string | null
           slug: string
           specialty: string | null
+          state: string | null
           status: string | null
           studio_name: string | null
           styles: string[] | null
@@ -213,9 +231,13 @@ export type Database = {
           hourly_rate?: number
           id?: string
           name?: string | null
+          og_state_rank?: number | null
+          og_state_rank?: number | null
           rejection_reason?: string | null
           slug: string
           specialty?: string | null
+          state?: string | null
+          state?: string | null
           status?: string | null
           studio_name?: string | null
           styles?: string[] | null
