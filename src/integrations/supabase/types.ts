@@ -14,103 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      consultations: {
-        Row: {
-          id: string
-          customer_id: string
-          artist_id: string
-          design_description: string
-          reference_images: string[]
-          status: string
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          customer_id: string
-          artist_id: string
-          design_description: string
-          reference_images?: string[]
-          status?: string
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          customer_id?: string
-          artist_id?: string
-          design_description?: string
-          reference_images?: string[]
-          status?: string
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      consultation_messages: {
-        Row: {
-          id: string
-          consultation_id: string
-          sender_id: string
-          message: string | null
-          image_url: string | null
-          read_at: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          consultation_id: string
-          sender_id: string
-          message?: string | null
-          image_url?: string | null
-          read_at?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          consultation_id?: string
-          sender_id?: string
-          message?: string | null
-          image_url?: string | null
-          read_at?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      admin_audit_log: {
-        Row: {
-          action: string
-          admin_id: string | null
-          created_at: string
-          id: string
-          metadata: NonNullable<Json>
-          reason: string | null
-          target_id: string
-          target_type: string
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          admin_id?: string | null
-          created_at?: string
-          id?: string
-          metadata?: NonNullable<Json>
-          reason?: string | null
-          target_id: string
-          target_type: string
-        }
-        Update: {
-          action?: string
-          admin_id?: string | null
-          created_at?: string
-          id?: string
-          metadata?: NonNullable<Json>
-          reason?: string | null
-          target_id?: string
-          target_type?: string
-        }
-        Relationships: []
-      }
       artist_availability: {
         Row: {
           artist_id: string
@@ -1347,9 +1250,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_artist_consultation: {
-        Args: { p_artist_user_id: string; p_description: string }
+      start_artist_conversation: {
+        Args: { p_artist_id: string; p_brief: string }
         Returns: string
+      }
+      get_conversation_block_state: {
+        Args: { p_conversation_id: string }
+        Returns: { blocked_by_me: boolean; blocked_by_peer: boolean }[]
+      }
+      toggle_conversation_peer_block: {
+        Args: { p_conversation_id: string }
+        Returns: boolean
       }
       admin_list_designs: {
         Args: Record<PropertyKey, never>
