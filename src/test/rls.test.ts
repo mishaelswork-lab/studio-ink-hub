@@ -107,7 +107,7 @@ describe.skipIf(!integrationEnabled)("RLS: anonymous writes", () => {
 
 describe.skipIf(!integrationEnabled)("RLS: cross-user access with a fabricated owner id", () => {
   it("cannot read another user's profile by user_id", async () => {
-    const { data, error } = await anon.from("profiles").select("*").eq("user_id", FAKE_ID);
+    const { data, error } = await anon.from("profiles").select("*").eq("id", FAKE_ID);
     if (!error) expect(data ?? []).toHaveLength(0);
   });
 
@@ -180,7 +180,7 @@ describe.skipIf(!integrationEnabled || !testEmail || !testPassword)("RLS: signed
     const { error } = await authed
       .from("profiles")
       .update({ chat_count: 7 } as never)
-      .eq("user_id", userId);
+      .eq("id", userId);
     expect(error?.message ?? "").toContain("chat_count is managed by the system");
   });
 
