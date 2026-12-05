@@ -43,7 +43,6 @@ const BookingPage = () => {
   const artistName = artist.name;
   const artistRate = artist.hourly_rate;
   const artistStudio = artist.studio_name;
-  const artistDbId = dbArtist?.id;
 
   const sendPushNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
@@ -71,11 +70,6 @@ const BookingPage = () => {
       return;
     }
 
-    if (!artistDbId) {
-      toast.error("Artist profile is unavailable. Please refresh and try again.");
-      return;
-    }
-
     setPaying(true);
 
     try {
@@ -96,7 +90,7 @@ const BookingPage = () => {
         throw new Error("Please provide at least 10 characters describing your design");
       }
       const { data: holdRows, error: bookingErr } = await supabase.rpc("create_booking_hold", {
-        p_artist_id: artistDbId,
+        p_artist_id: artist.id,
         p_starts_at: localStart.toISOString(),
         p_ends_at: localEnd.toISOString(),
         p_service_type: form.serviceType,
