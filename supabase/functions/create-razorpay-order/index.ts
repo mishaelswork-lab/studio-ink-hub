@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     } else {
       if (!artistId) return json({ error: "Artist is required" }, 400);
       const { data: artist } = await admin.from("artists").select("id")
-        .eq("id", artistId).eq("user_id", user.id).maybeSingle();
+        .eq("id", artistId).eq("user_id", user.id).eq("status", "active").maybeSingle();
       if (!artist) return json({ error: "You can only boost your own artist profile" }, 403);
       const price = Number(pricing.featured_boost_price);
       const days = Number(pricing.featured_boost_days);
