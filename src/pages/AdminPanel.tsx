@@ -95,6 +95,12 @@ const AdminPanel = () => {
       supabase.from("featured_artists").select("*, artists(name, avatar_url, specialty)").order("priority", { ascending: false }),
       supabase.from("content_reports").select("*").order("created_at", { ascending: false }).limit(200),
     ]);
+    const queryError = artistsRes.error || bookingsRes.error || reelsRes.error || paymentsRes.error ||
+      flaggedRes.error || auditRes.error || fArtRes.error || ugcRes.error;
+    if (queryError) {
+      toast.error("Some admin data could not be loaded. Check your admin permissions and retry.");
+      return;
+    }
     setDbArtists((artistsRes.data || []) as ArtistRow[]);
     setDbBookings((bookingsRes.data || []) as BookingWithRelations[]);
     setDbReels((reelsRes.data || []) as TableRow<"reels">[]);
@@ -276,13 +282,14 @@ const AdminPanel = () => {
       await writeAudit("content_report_dismissed", r.content_type, r.content_id, adminNote[r.id] || undefined);
       toast.success("Report dismissed");
     }
-    await supabase.from("content_reports").update({
+    const { error: reportError } = await supabase.from("content_reports").update({
       status: action === "remove" ? "resolved" : "dismissed",
       admin_notes: adminNote[r.id] || null,
-      reviewed_by: user!.id,
+      reviewed_by: user.id,
       reviewed_at: new Date().toISOString(),
     }).eq("id", r.id);
-    fetchData();
+    if (reportError) { toast.error("Could not update report status"); return; }
+    await fetchData();
   };
 
   const handleLogout = async () => { await signOut(); };
@@ -495,7 +502,7 @@ const AdminPanel = () => {
                       </div>
                       <div className="flex gap-2 shrink-0">
                         <Button size="sm" variant="gold" className="gap-1" disabled={(reviewMedia[artist.id] || []).length < 2} onClick={() => handleApproveArtist(artist)}><Check className="w-3.5 h-3.5" /> Approve</Button>
-                        <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive" onClick={() => { setArtistRejectDialog({ id: artist.id, name: artist.name }); setArtistRejectReason(""); }}><X className="w-3.5 h-3.5" /> Reject</Button>
+                        <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive" onClick={() => { setArtistRejectDialog({ id: artist.id, name: artist.name || "Artist" }); setArtistRejectReason(""); }}><X className="w-3.5 h-3.5" /> Reject</Button>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
