@@ -14,6 +14,16 @@ import { useBlock } from "@/hooks/useBlock";
 
 type DeliveryStatus = "queued" | "sending" | "sent" | "read" | "failed";
 
+
+const resolveConsultationImage = async (imagePath: string | null) => {
+  if (!imagePath) return null;
+  if (/^https?:\\/\\//i.test(imagePath)) return imagePath;
+  const { data, error } = await supabase.storage
+    .from("consultation-media")
+    .createSignedUrl(imagePath, 60 * 60);
+  return error ? null : data?.signedUrl || null;
+};
+
 interface Message {
   id: string;
   sender_id: string;
@@ -71,15 +81,13 @@ const ConsultationChat = () => {
         .from("consultation_messages").select("*")
         .eq("consultation_id", consultationId)
         .order("created_at", { ascending: true });
-      setMessages((msgs || []).map(m => ({
+      const hydratedMessages = await Promise.all((msgs || []).map(async m => ({
         ...m,
+        image_url: await resolveConsultationImage(m.image_url),
         _status: (m.sender_id === user.id ? (m.read_at ? "read" : "sent") : "sent") as DeliveryStatus,
       })));
+      setMessages(hydratedMessages);
       setLoading(false);
-
-      if (c.status === "pending") {
-        await supabase.from("consultations").update({ status: "active" }).eq("id", consultationId);
-      }
     };
     fetchData();
   }, [user, consultationId, navigate]);
@@ -135,16 +143,19 @@ const ConsultationChat = () => {
         filter: `consultation_id=eq.${consultationId}`,
       }, (payload) => {
         const incoming = payload.new as Message;
-        setMessages(prev => {
-          if (prev.some(m => m.id === incoming.id)) return prev;
-          return [...prev, { ...incoming, _status: "sent" }];
-        });
-        // mark read if from other party and tab visible
-        if (incoming.sender_id !== user.id && document.visibilityState === "visible") {
-          supabase.from("consultation_messages")
-            .update({ read_at: new Date().toISOString() })
-            .eq("id", incoming.id).then(() => {});
-        }
+        void (async () => {
+          const hydrated = { ...incoming, image_url: await resolveConsultationImage(incoming.image_url), _status: "sent" as DeliveryStatus };
+          setMessages(prev => {
+            if (prev.some(m => m.id === hydrated.id)) return prev;
+            return [...prev, hydrated];
+          });
+          // Mark read only for incoming messages while the thread is visible.
+          if (incoming.sender_id !== user.id && document.visibilityState === "visible") {
+            await supabase.from("consultation_messages")
+              .update({ read_at: new Date().toISOString() })
+              .eq("id", incoming.id);
+          }
+        })();
       })
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "consultation_messages",
@@ -203,15 +214,12 @@ const ConsultationChat = () => {
     const path = `${consultationId}/${Date.now()}.${ext}`;
     const { error: upErr } = await supabase.storage.from("consultation-media").upload(path, file);
     if (upErr) { toast.error("Upload failed"); return; }
-    const { data: urlData } = await supabase.storage
-      .from("consultation-media")
-      .createSignedUrl(path, 60 * 60 * 24 * 7);
-    if (!urlData?.signedUrl) { toast.error("Upload failed"); return; }
-    await supabase.from("consultation_messages").insert({
+    const { error: messageError } = await supabase.from("consultation_messages").insert({
       consultation_id: consultationId!,
       sender_id: user.id,
-      image_url: urlData.signedUrl,
+      image_url: path,
     });
+    if (messageError) { toast.error("Could not send image"); return; }
     supabase.functions.invoke("notify-new-message", {
       body: { consultationId, senderId: user.id, preview: "📷 Shared an image" },
     }).catch(() => {});
