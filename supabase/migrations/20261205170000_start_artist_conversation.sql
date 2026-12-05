@@ -25,7 +25,7 @@ BEGIN
 
   SELECT a.user_id INTO v_artist_user_id
   FROM public.artists a
-  WHERE a.id = p_artist_id AND a.status = 'active'
+  WHERE a.id = p_artist_id AND a.status = 'active' AND a.available = true
   FOR SHARE;
   IF v_artist_user_id IS NULL THEN
     RAISE EXCEPTION 'Artist is not available for consultation' USING ERRCODE = 'P0002';
