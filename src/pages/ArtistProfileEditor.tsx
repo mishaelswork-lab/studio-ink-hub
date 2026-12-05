@@ -172,7 +172,10 @@ const ArtistProfileEditor = () => {
     }
     const next = images.filter(image => image.id !== id);
     setImages(next);
-    if (next.length < MIN_PHOTOS) setAvailable(false);
+    if (next.length < MIN_PHOTOS) {
+      await supabase.rpc("artist_set_availability", { p_available: false });
+      setAvailable(false);
+    }
     await refreshProfile();
   };
 
