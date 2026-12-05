@@ -1,5 +1,5 @@
 import { adminClient, guardCors, requireUser } from "../_shared/guard.ts";
-import webpush from "https://esm.sh/web-push@3.6.7";
+import * as webpush from "https://esm.sh/web-push@3.6.7";
 
 const corsHeaders = guardCors;
 const json = (body: unknown, status = 200) =>
@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
     if (error) throw error;
     if (!conversation) return json({ ok: true, skipped: "no-conversation" });
 
-    const artistUserId = conversation.artists?.user_id;
+    const artistRow = Array.isArray(conversation.artists) ? conversation.artists[0] : conversation.artists;
+    const artistUserId = artistRow?.user_id;
     const senderId = auth.user.id;
     if (conversation.customer_id !== senderId && artistUserId !== senderId) {
       return json({ error: "Forbidden" }, 403);
