@@ -46,7 +46,7 @@ jobs:
 
       - name: Type-check Edge Functions
         run: |
-          deno check \
+          deno check --node-modules-dir=auto \
             supabase/functions/admin-add-artist/index.ts \
             supabase/functions/admin-artist-review-media/index.ts \
             supabase/functions/artist-portfolio-media/index.ts \
