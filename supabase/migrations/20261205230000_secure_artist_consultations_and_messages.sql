@@ -178,9 +178,15 @@ CREATE POLICY consultation_media_participant_read ON storage.objects
   FOR SELECT TO authenticated
   USING (
     bucket_id = 'consultation-media'
-    AND CASE WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-        AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
-    ) ELSE false END
+    AND CASE
+      WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      THEN EXISTS (
+        SELECT 1 FROM public.consultations c
+        WHERE c.id = ((storage.foldername(name))[1])::uuid
+          AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
+      )
+      ELSE false
+    END
   );
 
 DROP POLICY IF EXISTS consultation_media_participant_upload ON storage.objects;
@@ -188,15 +194,18 @@ CREATE POLICY consultation_media_participant_upload ON storage.objects
   FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'consultation-media'
-    AND (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    AND EXISTS (
-      SELECT 1 FROM public.consultations c
-      WHERE c.id = ((storage.foldername(name))[1])::uuid
-        AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
-        AND NOT public.consultation_user_is_blocked(
-          CASE WHEN c.customer_id = auth.uid() THEN c.artist_id ELSE c.customer_id END
-        )
-    ) ELSE false END
+    AND CASE
+      WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      THEN EXISTS (
+        SELECT 1 FROM public.consultations c
+        WHERE c.id = ((storage.foldername(name))[1])::uuid
+          AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
+          AND NOT public.consultation_user_is_blocked(
+            CASE WHEN c.customer_id = auth.uid() THEN c.artist_id ELSE c.customer_id END
+          )
+      )
+      ELSE false
+    END
   );
 
 DROP POLICY IF EXISTS consultation_media_participant_delete ON storage.objects;
@@ -204,13 +213,16 @@ CREATE POLICY consultation_media_participant_delete ON storage.objects
   FOR DELETE TO authenticated
   USING (
     bucket_id = 'consultation-media'
-    AND (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    AND EXISTS (
-      SELECT 1 FROM public.consultations c
-      WHERE c.id = ((storage.foldername(name))[1])::uuid
-        AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
-    ) ELSE false END
     AND owner_id = auth.uid()
+    AND CASE
+      WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      THEN EXISTS (
+        SELECT 1 FROM public.consultations c
+        WHERE c.id = ((storage.foldername(name))[1])::uuid
+          AND (c.customer_id = auth.uid() OR c.artist_id = auth.uid())
+      )
+      ELSE false
+    END
   );
 
 -- Enable realtime only if the publication exists and these tables are not already members.
