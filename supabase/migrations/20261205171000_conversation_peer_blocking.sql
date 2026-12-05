@@ -52,7 +52,7 @@ DECLARE
   v_customer_id uuid;
   v_artist_user_id uuid;
   v_peer_id uuid;
-  v_blocked boolean;
+  v_deleted integer;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -79,8 +79,8 @@ BEGIN
 
   DELETE FROM public.user_blocks
   WHERE blocker_id = v_user_id AND blocked_id = v_peer_id;
-  GET DIAGNOSTICS v_blocked = ROW_COUNT;
-  IF v_blocked THEN
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted > 0 THEN
     RETURN false;
   END IF;
 
