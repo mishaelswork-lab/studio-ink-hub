@@ -49,6 +49,9 @@ BEGIN
     FROM public.profiles p
     WHERE p.user_id = v_customer_id
     FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Customer profile not found' USING ERRCODE = 'P0002';
+    END IF;
     IF COALESCE(v_chat_count, 0) >= 3 THEN
       RAISE EXCEPTION 'Free consultation limit reached' USING ERRCODE = 'P0001';
     END IF;
