@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 type PublicArtist = {
   id: string;
   status: string;
+  og_state_rank: number | null;
   name: string;
   specialty: string | null;
   studio_name: string | null;
