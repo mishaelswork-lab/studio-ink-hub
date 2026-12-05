@@ -12,7 +12,7 @@ import type { Database } from "@/integrations/supabase/types";
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type DesignRequestRow = Database["public"]["Tables"]["design_requests"]["Row"];
 type ConversationRow = Database["public"]["Tables"]["conversations"]["Row"];
-type CustomerChat = ConversationRow & { artists: Pick<ArtistRow, "name" | "studio_name"> | null; design_requests: Pick<DesignRequestRow, "brief"> | null };
+type CustomerChat = Pick<ConversationRow, "id" | "artist_id" | "design_request_id" | "created_at"> & { artists: Pick<ArtistRow, "name" | "studio_name">; design_requests: Pick<DesignRequestRow, "brief"> };
 
 const PAGE = 15;
 
