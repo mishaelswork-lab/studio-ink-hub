@@ -36,3 +36,7 @@ No new production migration or Edge Function deployment was performed during thi
 ## Supabase security linter status
 
 The live security check reports zero critical findings. It reports 13 warnings for SECURITY DEFINER functions executable by authenticated users. Their definitions were inspected: admin functions check the admin role; artist functions scope updates to the owning artist; booking hold checks the authenticated customer and booking constraints; get_my_artist_profile returns only auth.uid()'s row; has_role returns true only for the caller's own user ID; and artist block functions scope results/actions to the caller. These are intentional RPCs required by the app, not blanket public execution. Do not revoke their grants without replacing the dependent RLS/client paths.
+
+## Active payment function comparison
+
+The two live Razorpay functions are ACTIVE at version 1 with JWT verification enabled. Their server-side pricing, membership discount calculation, gateway amount verification and canonical payment finalization are present. The Git branch adds an active-artist status check before allowing a featured boost and a type-safe Web Crypto signature buffer. Those source changes are not deployed; do not claim the live functions include them until a reviewed deployment is approved.
