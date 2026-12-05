@@ -88,3 +88,14 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 
 ## G. Store readiness (native, optional for web launch)
 - [ ] G1. Capacitor packaging, permissions, screenshots, age ratings (deferred until web launch done)
+
+## 2026-12-05 Git launch-readiness audit
+
+- Pricing defaults now match the approved configuration: ₹49 booking cover, ₹399 lifetime membership, ₹499 featured boost for 30 days.
+- Customer booking history now reads canonical `bookings.starts_at` and `design_requests` fields.
+- Artist state/OG migration and the missing Indian state/UT list are committed on the audit branch. Migration has not been applied to the live database.
+- Razorpay checkout types are shared and typed; payment activation remains server-side.
+- CI unit tests passed on the last recorded run. Lint still fails on project-wide existing `any`/generated-code issues. The build failure was traced to a literal escaped newline in ArtistDashboard and fixed afterward; a new build result is still required.
+- Core artist/admin media Edge Functions exist in Git but are not currently deployed to the live Supabase project; only the two Razorpay functions are active.
+- Public Reels discovery still uses mock data; artist Instagram reel imports are not yet wired into a playable public feed. Keep this as a P2 feature task, not a reason to weaken private storage.
+- Draft PR #4 is not mergeable with `main`; do not merge until branch divergence and conflicts are reconciled.
