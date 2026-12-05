@@ -5,10 +5,18 @@ import { logUsage } from "@/lib/usage";
 
 export type UploadFolder = "portfolio" | "reels" | "avatars";
 
+const EXTENSION_BY_MIME: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
 const extOf = (file: File) => {
-  const fromName = file.name.split(".").pop()?.toLowerCase();
-  const ext = fromName && fromName.length <= 5 ? fromName : file.type.split("/")[1] || "bin";
-  return ext === "jpeg" ? "jpg" : ext;
+  const extension = EXTENSION_BY_MIME[file.type];
+  if (!extension) throw new Error("Unsupported media type");
+  return extension;
 };
 
 export async function uploadMedia(file: File, folder: UploadFolder, ownerId: string): Promise<string> {
