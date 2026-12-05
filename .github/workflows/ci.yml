@@ -39,6 +39,22 @@ jobs:
             echo "No changed source files to lint."
           fi
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        run: |
+          deno check \
+            supabase/functions/admin-add-artist/index.ts \
+            supabase/functions/admin-artist-review-media/index.ts \
+            supabase/functions/artist-portfolio-media/index.ts \
+            supabase/functions/artist-portfolio-register/index.ts \
+            supabase/functions/create-razorpay-order/index.ts \
+            supabase/functions/public-artist-discovery/index.ts \
+            supabase/functions/verify-razorpay-payment/index.ts
+
       - name: Unit tests
         if: always()
         run: bun run test
