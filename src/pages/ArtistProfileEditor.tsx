@@ -308,13 +308,13 @@ const ArtistProfileEditor = () => {
         <p className="text-muted-foreground text-sm mb-6">This is what customers see when they find you.</p>
 
         <div className={`rounded-lg border p-4 mb-6 flex items-start gap-3 ${isApproved ? "border-emerald-500/30 bg-emerald-500/5" : applicationStatus === "suspended" ? "border-destructive/30 bg-destructive/5" : "border-gold/30 bg-gold/5"}`}>
-          {isApproved ? <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${applicationStatus === "rejected" ? "text-destructive" : "text-gold"}`} />}
+          {isApproved ? <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${applicationStatus === "suspended" ? "text-destructive" : "text-gold"}`} />}
           <div className="text-sm">
             {isApproved ? (
               <p className="text-foreground">
                 Approved. You have {images.length} portfolio photos. {available ? "Your profile is live." : "You can now publish it."}
               </p>
-            ) : applicationStatus === "rejected" ? (
+            ) : applicationStatus === "suspended" ? (
               <div>
                 <p className="text-foreground font-medium">Changes requested by the review team</p>
                 <p className="text-muted-foreground mt-1">{artistProfile.rejection_reason || "Please update your profile and resubmit it."}</p>
@@ -421,7 +421,7 @@ const ArtistProfileEditor = () => {
             </Button>
           ) : (
             <Button variant="gold" className="flex-1" disabled={saving || uploading || !canPublish} onClick={handleSubmitForReview}>
-              {saving ? "Saving…" : applicationStatus === "rejected" ? "Save & resubmit" : canPublish ? "Save for review" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""}`}
+              {saving ? "Saving…" : applicationStatus === "suspended" ? "Save & resubmit" : canPublish ? "Save for review" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""}`}
             </Button>
           )}
           <Button variant="outline" className="flex-1" disabled={saving || uploading} onClick={() => handleSave(false)}>
