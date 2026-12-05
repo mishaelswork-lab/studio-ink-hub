@@ -1343,6 +1343,10 @@ export type Database = {
         Args: { p_reason: string; p_reel_id: string }
         Returns: boolean
       }
+      admin_review_portfolio_item: {
+        Args: { p_decision: string; p_item_id: string; p_reason?: string }
+        Returns: boolean
+      }
       admin_set_featured_artist: {
         Args: {
           p_active: boolean
