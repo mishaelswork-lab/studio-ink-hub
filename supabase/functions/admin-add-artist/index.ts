@@ -1,111 +1,100 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { requireAdmin, guardCors } from "../_shared/guard.ts";
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...guardCors, "Content-Type": "application/json" },
+  });
 
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: guardCors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const auth = await requireAdmin(req);
+  if (auth.response) return auth.response;
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return json({ error: "Account service unavailable" }, 503);
+
+  let body: Record<string, unknown>;
   try {
-    const url = Deno.env.get("SUPABASE_URL");
-    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !key) throw new Error("Account service unavailable");
-    const supabaseAdmin = createClient(url, key);
-
-    // Verify caller is admin
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid request body" }, 400);
     }
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user: caller } } = await supabaseAdmin.auth.getUser(token);
-    if (!caller) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", caller.id).eq("role", "admin");
-    if (!roles?.length) {
-      return new Response(JSON.stringify({ error: "Admin access required" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { email, password, name, studio_name, specialty, bio, hourly_rate, experience_years } =
-      await req.json();
-
-    const bad = (msg: string) =>
-      new Response(JSON.stringify({ error: msg }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-
-    if (typeof email !== "string" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) || email.length > 255) {
-      return bad("Enter a valid email address");
-    }
-    if (typeof password !== "string" || password.length < 8 || password.length > 72) {
-      return bad("Password must be at least 8 characters");
-    }
-    if (typeof name !== "string" || name.trim().length < 2 || name.length > 80) {
-      return bad("Name must be between 2 and 80 characters");
-    }
-    if (bio && (typeof bio !== "string" || bio.length > 1500)) return bad("Bio must be 1500 characters or fewer");
-    if (studio_name != null && (typeof studio_name !== "string" || studio_name.length > 80)) return bad("Studio name must be 80 characters or fewer");
-    if (specialty != null && (typeof specialty !== "string" || specialty.length > 60)) return bad("Specialty must be 60 characters or fewer");
-
-    const rate = Number(hourly_rate ?? 1500);
-    if (!Number.isInteger(rate) || rate < 100 || rate > 50000) return bad("Hourly rate must be between 100 and 50000");
-    const years = Number(experience_years ?? 0);
-    if (!Number.isInteger(years) || years < 0 || years > 70) return bad("Experience years must be between 0 and 70");
-
-    // Create auth user
-    const { data: newUser, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-      email: email.trim().toLowerCase(),
-      password,
-      email_confirm: true,
-      user_metadata: { display_name: name.trim() },
-    });
-
-    if (createErr) throw createErr;
-
-    if (!newUser.user) throw new Error("Account creation failed");
-    const userId = newUser.user.id;
-
-    // Add artist role
-    const { error: roleError } = await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: "artist" });
-    if (roleError) {
-      await supabaseAdmin.auth.admin.deleteUser(userId);
-      throw new Error("Could not create artist access");
-    }
-
-    // Create artist profile
-    const { data: artist, error: artistErr } = await supabaseAdmin.from("artists").insert({
-      user_id: userId,
-      name: name.trim(),
-      studio_name: studio_name?.trim() || null,
-      specialty: specialty?.trim() || null,
-      bio: bio?.trim() || null,
-      hourly_rate: rate,
-      experience_years: years,
-      portfolio_images: [],
-      application_status: "pending",
-      available: false,
-    }).select().single();
-
-    if (artistErr) {
-      await supabaseAdmin.auth.admin.deleteUser(userId);
-      throw new Error("Could not create artist profile");
-    }
-
-    return new Response(JSON.stringify({ success: true, artist }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-
-  } catch (error) {
-    return new Response(JSON.stringify({ error: "Could not create the artist account. Please try again or contact support." }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
   }
+
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const state = typeof body.state === "string" ? body.state.trim() : "";
+  const studioName = typeof body.studio_name === "string" ? body.studio_name.trim() : "";
+  const specialty = typeof body.specialty === "string" ? body.specialty.trim() : "";
+  const bio = typeof body.bio === "string" ? body.bio.trim() : "";
+  const hourlyRate = Number(body.hourly_rate ?? 1500);
+  const experienceYears = Number(body.experience_years ?? 0);
+
+  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 255) {
+    return json({ error: "Enter a valid email address" }, 400);
+  }
+  if (password.length < 8 || password.length > 72) {
+    return json({ error: "Password must be between 8 and 72 characters" }, 400);
+  }
+  if (name.length < 2 || name.length > 80) return json({ error: "Name must be between 2 and 80 characters" }, 400);
+  if (state.length < 2 || state.length > 100) return json({ error: "Choose a valid state or union territory" }, 400);
+  if (studioName.length > 80 || specialty.length > 60 || bio.length > 1500) {
+    return json({ error: "Artist profile details exceed the allowed length" }, 400);
+  }
+  if (!Number.isInteger(hourlyRate) || hourlyRate < 100 || hourlyRate > 50000) {
+    return json({ error: "Hourly rate must be between ₹100 and ₹50,000" }, 400);
+  }
+  if (!Number.isInteger(experienceYears) || experienceYears < 0 || experienceYears > 70) {
+    return json({ error: "Experience years must be between 0 and 70" }, 400);
+  }
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: name },
+  });
+  if (createError || !created.user) {
+    console.error("Admin artist account creation failed", createError?.message);
+    return json({ error: "Could not create artist account. Check whether the email is already registered." }, 400);
+  }
+
+  const userId = created.user.id;
+  const { error: roleError } = await admin.from("user_roles").insert({ user_id: userId, role: "artist" });
+  if (roleError) {
+    await admin.auth.admin.deleteUser(userId);
+    console.error("Admin artist role creation failed", roleError.message);
+    return json({ error: "Could not assign artist access" }, 500);
+  }
+
+  const { data: artist, error: artistError } = await admin.from("artists").insert({
+    user_id: userId,
+    name,
+    state,
+    studio_name: studioName || null,
+    specialty: specialty || null,
+    bio: bio || null,
+    hourly_rate: hourlyRate,
+    experience_years: experienceYears,
+    status: "pending",
+    available: false,
+  }).select("id,name,state,og_state_rank,status").single();
+
+  if (artistError || !artist) {
+    await admin.auth.admin.deleteUser(userId);
+    console.error("Admin artist profile creation failed", artistError?.message);
+    return json({ error: "Could not create artist profile" }, 500);
+  }
+
+  return json({ success: true, artist }, 201);
 });
