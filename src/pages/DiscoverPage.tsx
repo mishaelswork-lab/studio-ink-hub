@@ -361,12 +361,11 @@ const DesignsFeed = () => {
 
   if (designs.length === 0) {
     return (
-      <div className="text-center py-12">
+      <div className="text-center py-12 px-4">
         <ImageIcon className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-        <p className="text-muted-foreground text-sm mb-4">No designs cached yet. Pull the latest pins.</p>
-        <Button variant="gold" size="sm" onClick={triggerRefresh} disabled={refreshing}>
-          {refreshing ? "Refreshing…" : "Refresh designs"}
-        </Button>
+        <h2 className="font-heading text-lg text-foreground mb-2">The design gallery is being curated</h2>
+        <p className="text-muted-foreground text-sm mb-5">There are no public designs available yet. Explore approved artist portfolios while new designs are added.</p>
+        <Link to="/studios"><Button variant="gold" size="sm">Discover artists</Button></Link>
       </div>
     );
   }
