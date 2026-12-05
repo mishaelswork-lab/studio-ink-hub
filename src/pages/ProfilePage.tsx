@@ -21,7 +21,7 @@ type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type FavoriteRow = Database["public"]["Tables"]["favorites"]["Row"];
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type ReelRow = Database["public"]["Tables"]["reels"]["Row"] & { artists: Pick<ArtistRow, "name" | "avatar_url"> | null };
-type DesignRow = Database["public"]["Tables"]["designs"]["Row"];
+type DesignRow = Pick<Database["public"]["Tables"]["designs"]["Row"], "id" | "title" | "image_url" | "description" | "style" | "placement" | "artist_id" | "created_at">;
 
 const ProfilePage = () => {
   const { user, signOut } = useAuth();
@@ -153,7 +153,7 @@ const ProfilePage = () => {
               </div>
               <div>
                 <label className="text-sm text-muted-foreground flex items-center gap-1.5 mb-1.5"><Phone className="w-3.5 h-3.5" /> Phone</label>
-                <Input value={profile?.phone || user?.phone || "Not set"} readOnly className="bg-card opacity-70 cursor-not-allowed" />
+                <Input value={user?.phone || "Not set"} readOnly className="bg-card opacity-70 cursor-not-allowed" />
               </div>
             </div>
 
