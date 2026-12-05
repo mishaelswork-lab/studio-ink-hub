@@ -1298,6 +1298,10 @@ export type Database = {
         Args: { p_design_id: string; p_is_public: boolean; p_reason?: string }
         Returns: boolean
       }
+      start_artist_conversation: {
+        Args: { p_artist_id: string; p_brief: string }
+        Returns: string
+      }
       admin_moderate_design: {
         Args: { p_design_id: string; p_reason?: string }
         Returns: boolean
