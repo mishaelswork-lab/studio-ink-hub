@@ -84,6 +84,7 @@ Deno.serve(async (req: Request) => {
     }
     result.push({
       id: artist.id,
+      status: artist.status || "active",
       name: artist.name || "Artist",
       specialty: artist.specialty,
       studio_name: artist.studio_name,
