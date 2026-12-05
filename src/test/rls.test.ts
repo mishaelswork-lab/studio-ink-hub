@@ -160,8 +160,11 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
     const { error } = await authed.from("memberships").insert({
       user_id: userId,
       plan: "premium",
-      amount_minor: 39900,
+      amount: 399,
+      currency: "INR",
       status: "active",
+      started_at: new Date().toISOString(),
+      expires_at: null,
     } as never);
     expect(error).not.toBeNull();
   });
@@ -174,10 +177,12 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
   it("cannot record an arbitrary captured payment", async () => {
     const { error } = await authed.from("payments").insert({
       customer_id: userId,
+      provider: "razorpay",
       amount_minor: 99999900,
       currency: "INR",
       payment_type: "membership",
       status: "captured",
+      metadata: {},
     } as never);
     expect(error).not.toBeNull();
   });
