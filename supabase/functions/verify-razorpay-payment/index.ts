@@ -39,9 +39,12 @@ Deno.serve(async (req) => {
       { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
     );
     const signatureBytes = hexToBytes(suppliedSignature);
-    if (!signatureBytes || !await crypto.subtle.verify(
-      "HMAC", key, signatureBytes, new TextEncoder().encode(`${orderId}|${paymentId}`),
-    )) {
+    const signatureBuffer = signatureBytes ? new ArrayBuffer(signatureBytes.length) : null;
+    if (signatureBytes && signatureBuffer) new Uint8Array(signatureBuffer).set(signatureBytes);
+    const messageBytes = new TextEncoder().encode(`${orderId}|${paymentId}`);
+    const messageBuffer = new ArrayBuffer(messageBytes.length);
+    new Uint8Array(messageBuffer).set(messageBytes);
+    if (!signatureBuffer || !await crypto.subtle.verify("HMAC", key, signatureBuffer, messageBuffer)) {
       return json({ error: "Invalid payment signature" }, 400);
     }
 
