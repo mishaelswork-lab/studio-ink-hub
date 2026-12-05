@@ -142,16 +142,23 @@ const AdminPanel = () => {
 
   const writeAudit = async (action: string, target_type: string, target_id: string, reason?: string, metadata?: Json) => {
     if (!user) return;
-    await supabase.from("admin_audit_log").insert({
-      admin_id: user.id, action, target_type, target_id, reason: reason || null, metadata: metadata || {},
+    const { error } = await supabase.rpc("admin_write_audit", {
+      p_action: action,
+      p_target_type: target_type,
+      p_target_id: target_id,
+      p_reason: reason || null,
+      p_metadata: metadata || {},
     });
+    if (error) toast.error("Could not write admin audit entry");
   };
 
   const handleDeleteReel = async (id: string) => {
     if (!isAdmin) { toast.error("Admin access required"); return; }
-    const { error } = await supabase.from("reels").delete().eq("id", id);
-    if (error) { toast.error("Failed to delete reel"); return; }
-    await writeAudit("reel_deleted", "reel", id);
+    const { error } = await supabase.rpc("admin_remove_reel", {
+      p_reel_id: id,
+      p_reason: "Removed by admin from the reels manager",
+    });
+    if (error) { toast.error(error.message || "Failed to remove reel"); return; }
     toast.success("Reel removed");
     setDbReels(prev => prev.filter(r => r.id !== id));
     fetchData();
@@ -189,9 +196,12 @@ const AdminPanel = () => {
 
   const handleApproveReel = async (id: string) => {
     if (!isAdmin) { toast.error("Admin access required"); return; }
-    const { error } = await supabase.from("reels").update({ moderation_status: "approved" }).eq("id", id);
-    if (error) { toast.error("Failed to approve"); return; }
-    await writeAudit("reel_approved", "reel", id);
+    const { error } = await supabase.rpc("admin_review_reel", {
+      p_reel_id: id,
+      p_decision: "approve",
+      p_reason: null,
+    });
+    if (error) { toast.error(error.message || "Failed to approve"); return; }
     toast.success("Reel approved");
     setFlaggedReels(prev => prev.filter(r => r.id !== id));
     fetchData();
@@ -201,9 +211,12 @@ const AdminPanel = () => {
     if (!isAdmin || !rejectDialog) return;
     if (!rejectReason.trim()) { toast.error("Please provide a reason"); return; }
     const { id } = rejectDialog;
-    const { error } = await supabase.from("reels").delete().eq("id", id);
-    if (error) { toast.error("Failed to reject"); return; }
-    await writeAudit("reel_rejected", "reel", id, rejectReason.trim());
+    const { error } = await supabase.rpc("admin_review_reel", {
+      p_reel_id: id,
+      p_decision: "reject",
+      p_reason: rejectReason.trim(),
+    });
+    if (error) { toast.error(error.message || "Failed to reject"); return; }
     toast.success("Reel rejected & removed");
     setFlaggedReels(prev => prev.filter(r => r.id !== id));
     setRejectDialog(null);
@@ -220,43 +233,44 @@ const AdminPanel = () => {
     }
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
-    const { error } = await supabase.from("featured_artists").upsert({
-      artist_id: artistId,
-      active: true,
-      priority: 10,
-      expires_at: expiresAt.toISOString(),
-    }, { onConflict: "artist_id" });
-    if (error) { toast.error("Failed to feature artist"); return; }
-    await writeAudit("artist_featured", "artist", artistId);
+    const { error } = await supabase.rpc("admin_set_featured_artist", {
+      p_artist_id: artistId,
+      p_active: true,
+      p_priority: 10,
+      p_expires_at: expiresAt.toISOString(),
+    });
+    if (error) { toast.error(error.message || "Failed to feature artist"); return; }
     toast.success("Artist featured for 30 days");
     await fetchData();
   };
 
-  const handleToggleFeatured = async (id: string, active: boolean) => {
+  const handleToggleFeatured = async (artistId: string, active: boolean, priority: number) => {
     if (!isAdmin) return;
-    await supabase.from("featured_artists").update({ active: !active }).eq("id", id);
-    await writeAudit(active ? "featured_disabled" : "featured_enabled", "featured_artist", id);
-    fetchData();
-  };
-
-  const handleRemoveFeatured = async (id: string, artistId: string) => {
-    if (!isAdmin) return;
-    await supabase.from("featured_artists").delete().eq("id", id);
-    await writeAudit("featured_removed", "artist", artistId);
-    toast.success("Removed from featured");
-    fetchData();
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+    const { error } = await supabase.rpc("admin_set_featured_artist", {
+      p_artist_id: artistId,
+      p_active: !active,
+      p_priority: priority,
+      p_expires_at: active ? null : expiresAt.toISOString(),
+    });
+    if (error) { toast.error(error.message || "Could not update featured placement"); return; }
+    toast.success(active ? "Featured placement paused" : "Featured placement resumed for 30 days");
+    await fetchData();
   };
 
   const handleContentReport = async (r: ContentReportRow, action: "remove" | "dismiss") => {
-    if (!isAdmin) { toast.error("Admin access required"); return; }
+    if (!isAdmin || !user) { toast.error("Admin access required"); return; }
     if (action === "remove") {
       if (r.content_type !== "reel") {
         toast.error("This report type requires manual review; it has not been resolved.");
         return;
       }
-      const { error } = await supabase.from("reels").update({ moderation_status: "rejected" }).eq("id", r.content_id);
-      if (error) { toast.error("Could not remove reported reel"); return; }
-      await writeAudit("content_report_actioned", r.content_type, r.content_id, adminNote[r.id] || undefined);
+      const { error } = await supabase.rpc("admin_remove_reel", {
+        p_reel_id: r.content_id,
+        p_reason: adminNote[r.id] || "Removed after content report review",
+      });
+      if (error) { toast.error(error.message || "Could not remove reported reel"); return; }
       toast.success("Reported reel removed from public moderation");
     } else {
       await writeAudit("content_report_dismissed", r.content_type, r.content_id, adminNote[r.id] || undefined);
@@ -653,8 +667,7 @@ const AdminPanel = () => {
                         <p className="text-foreground text-sm font-medium truncate">{f.artists?.name}</p>
                         <p className="text-muted-foreground text-xs">Priority {f.priority} · {f.active ? "Active" : "Paused"}</p>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => handleToggleFeatured(f.id, f.active)}>{f.active ? "Pause" : "Resume"}</Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => handleRemoveFeatured(f.id, f.artist_id)}><Trash2 className="w-4 h-4" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleToggleFeatured(f.artist_id, f.active, f.priority)}>{f.active ? "Pause" : "Resume"}</Button>
                     </div>
                   ))}
                 </div>
@@ -672,7 +685,7 @@ const AdminPanel = () => {
                       <p className="text-foreground text-sm truncate">{a.name}</p>
                       <p className="text-muted-foreground text-xs truncate">{a.specialty}</p>
                     </div>
-                    <Button size="sm" variant="gold" onClick={() => handlePromoteToFeatured(a.id)}>Feature</Button>
+                    <Button size="sm" variant="gold" disabled={a.status !== "active" || !a.available} onClick={() => handlePromoteToFeatured(a.id)}>Feature</Button>
                   </div>
                 ))}
               </div>
