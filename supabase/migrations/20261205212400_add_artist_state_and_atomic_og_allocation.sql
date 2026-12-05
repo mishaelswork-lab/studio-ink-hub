@@ -72,7 +72,7 @@ REVOKE EXECUTE ON FUNCTION public.assign_artist_og_state_rank() FROM PUBLIC, ano
 
 DROP TRIGGER IF EXISTS assign_artist_og_state_rank ON public.artists;
 CREATE TRIGGER assign_artist_og_state_rank
-BEFORE INSERT OR UPDATE OF state ON public.artists
+BEFORE INSERT OR UPDATE ON public.artists
 FOR EACH ROW
 EXECUTE FUNCTION public.assign_artist_og_state_rank();
 
@@ -106,7 +106,7 @@ BEGIN
     RAISE EXCEPTION 'Artist profile not found' USING ERRCODE = 'P0002';
   END IF;
 
-  IF v_artist.state IS NOT NULL AND v_artist.state <> trim(p_state) THEN
+  IF v_artist.state IS NOT NULL AND lower(v_artist.state) <> lower(trim(p_state)) THEN
     RAISE EXCEPTION 'State cannot be changed after initial selection' USING ERRCODE = '42501';
   END IF;
 
