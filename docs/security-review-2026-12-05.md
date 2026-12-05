@@ -32,3 +32,7 @@ Target backend: Tartspace Supabase project ufvabnxcpxhusbdgunmb.
 5. Run integration/RLS tests with disposable test accounts after the migrations are applied. CI intentionally skips those suites when no explicit test credentials are configured.
 
 No new production migration or Edge Function deployment was performed during this review.
+
+## Supabase security linter status
+
+The live security check reports zero critical findings. It reports 13 warnings for SECURITY DEFINER functions executable by authenticated users. Their definitions were inspected: admin functions check the admin role; artist functions scope updates to the owning artist; booking hold checks the authenticated customer and booking constraints; get_my_artist_profile returns only auth.uid()'s row; has_role returns true only for the caller's own user ID; and artist block functions scope results/actions to the caller. These are intentional RPCs required by the app, not blanket public execution. Do not revoke their grants without replacing the dependent RLS/client paths.
