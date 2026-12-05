@@ -35,7 +35,7 @@ const ProfilePage = () => {
     if (!user) return;
     (async () => {
       const [profRes, favsRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("favorites").select("*").eq("user_id", user.id),
       ]);
       setProfile(profRes.data);
@@ -80,7 +80,7 @@ const ProfilePage = () => {
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from("reels-videos").getPublicUrl(path);
       const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-      await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("user_id", user.id);
+      await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
       setProfile((prev: any) => ({ ...prev, avatar_url: avatarUrl }));
       toast.success("Profile picture updated!");
     } catch (err: any) {
