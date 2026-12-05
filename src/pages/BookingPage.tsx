@@ -160,8 +160,8 @@ const BookingPage = () => {
       if (!RazorpayCheckout) throw new Error("Secure checkout is unavailable");
       const rzp = new RazorpayCheckout(options);
       rzp.open();
-    } catch (error: any) {
-      toast.error(error.message || "Booking failed");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Booking failed");
     } finally {
       setPaying(false);
     }
