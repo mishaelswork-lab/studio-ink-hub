@@ -42,38 +42,26 @@ Deno.serve(async (req: Request) => {
   if (artistError) return json({ error: "Could not load artist profile" }, 500);
   if (!artist) return json({ error: "Artist profile not found" }, 404);
 
-  let sourceUrl: string | null = null;
   if (mediaUrl.startsWith("https://")) {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(mediaUrl);
-    } catch {
-      return json({ error: "Invalid Instagram URL" }, 400);
-    }
-    const isInstagramHost = parsedUrl.hostname === "instagram.com" || parsedUrl.hostname === "www.instagram.com";
-    const isInstagramPost = /^\/(p|reel|reels)\/[A-Za-z0-9_-]+\/?$/.test(parsedUrl.pathname);
-    if (!isInstagramHost || !isInstagramPost || parsedUrl.username || parsedUrl.password) {
-      return json({ error: "Only Instagram post and reel URLs can be imported" }, 400);
-    }
-    sourceUrl = parsedUrl.toString();
-  } else {
-    const prefix = `${user.id}/${artist.id}/`;
-    const filename = mediaUrl.startsWith(prefix) ? mediaUrl.slice(prefix.length) : "";
-    if (!/^\d{10,13}-[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(filename)) {
-      return json({ error: "Portfolio upload path is not owned by this artist" }, 403);
-    }
-    const { data: signed, error: signError } = await admin.storage
-      .from("portfolio-private")
-      .createSignedUrl(mediaUrl, 60);
-    if (signError || !signed?.signedUrl) return json({ error: "Private portfolio upload was not found" }, 404);
+    return json({ error: "Instagram URL import is not active yet. Upload the original image file instead." }, 400);
   }
+
+  const prefix = `${user.id}/${artist.id}/`;
+  const filename = mediaUrl.startsWith(prefix) ? mediaUrl.slice(prefix.length) : "";
+  if (!/^\d{10,13}-[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(filename)) {
+    return json({ error: "Portfolio upload path is not owned by this artist" }, 403);
+  }
+  const { data: signed, error: signError } = await admin.storage
+    .from("portfolio-private")
+    .createSignedUrl(mediaUrl, 60);
+  if (signError || !signed?.signedUrl) return json({ error: "Private portfolio upload was not found" }, 404);
 
   const { data: item, error: insertError } = await admin.from("portfolio_items").insert({
     artist_id: artist.id,
     media_url: mediaUrl,
     media_type: "image",
     caption: caption || null,
-    source_url: sourceUrl,
+    source_url: null,
     approved: false,
     moderation_status: "pending",
   }).select("id").single();
