@@ -263,7 +263,7 @@ const ArtistProfileEditor = () => {
   };
 
   const handleSubmitForReview = async () => {
-    if (!artistProfile || !canPublish) return;
+    if (!artistProfile || !hasEnoughPhotosForReview) return;
     const parsed = profileSchema.safeParse({
       ...form,
       hourly_rate: Number(form.hourly_rate),
@@ -328,11 +328,11 @@ const ArtistProfileEditor = () => {
                 <p className="text-foreground font-medium">Changes requested by the review team</p>
                 <p className="text-muted-foreground mt-1">{artistProfile.rejection_reason || "Please update your profile and resubmit it."}</p>
               </div>
-            ) : canPublish ? (
+            ) : hasEnoughPhotosForReview ? (
               <p className="text-foreground">Your application has the required photos and is awaiting admin approval. It remains hidden from customers.</p>
             ) : (
               <p className="text-foreground">
-                Add {remaining} more photo{remaining > 1 ? "s" : ""} of your own work. Every artist needs at least {MIN_PHOTOS} photos before their profile can go live — this keeps fake listings out.
+                Add {remainingForReview} more photo{remainingForReview > 1 ? "s" : ""} of your own work before submitting for admin review.
               </p>
             )}
           </div>
@@ -434,11 +434,11 @@ const ArtistProfileEditor = () => {
         <div className="flex flex-col sm:flex-row gap-3 sticky bottom-4">
           {isApproved ? (
             <Button variant="gold" className="flex-1" disabled={saving || uploading || !canPublish} onClick={() => handleSave(true)}>
-              {saving ? "Saving…" : canPublish ? "Save & go live" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""} to go live`}
+              {saving ? "Saving…" : canPublish ? "Save & go live" : `Add ${remainingToPublish} more approved photo${remainingToPublish > 1 ? "s" : ""} to go live`}
             </Button>
           ) : (
-            <Button variant="gold" className="flex-1" disabled={saving || uploading || !canPublish} onClick={handleSubmitForReview}>
-              {saving ? "Saving…" : applicationStatus === "suspended" ? "Save & resubmit" : canPublish ? "Save for review" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""}`}
+            <Button variant="gold" className="flex-1" disabled={saving || uploading || !hasEnoughPhotosForReview} onClick={handleSubmitForReview}>
+              {saving ? "Saving…" : applicationStatus === "suspended" ? "Save & resubmit" : hasEnoughPhotosForReview ? "Save for review" : `Add ${remainingForReview} more photo${remainingForReview > 1 ? "s" : ""}`}
             </Button>
           )}
           <Button variant="outline" className="flex-1" disabled={saving || uploading} onClick={() => handleSave(false)}>
