@@ -123,18 +123,8 @@ const useDesignActions = (design: DesignRow) => {
   };
 
   const sendToArtist = async () => {
-    if (!user) { toast.error("Sign in to share with an artist"); return; }
-    const t = toast.loading("Sending to your artist…");
-    const { data: cons } = await supabase
-      .from("consultations").select("id, artist_id, artists!inner(name)")
-      .eq("customer_id", user.id).eq("status", "active").limit(1).maybeSingle();
-    if (!cons) { toast.error("Start a consultation first to share designs", { id: t }); return; }
-    const { error } = await supabase.from("consultation_messages").insert({
-      consultation_id: cons.id, sender_id: user.id, image_url: design.image_url,
-      message: "Sharing this stencil idea",
-    });
-    if (error) toast.error("Could not send — try again", { id: t });
-    else toast.success(`Sent to ${(cons as any).artists?.name || "artist"}`, { id: t });
+    if (!user) { toast.error("Sign in to contact an artist"); return; }
+    toast.info("Secure artist chat is being connected. Open an artist profile to book while messaging is being completed.");
   };
 
   return { handleShare, downloadPNG, downloadPDF, printDesign, sendToArtist };
@@ -151,7 +141,7 @@ const ActionRow = ({
 
   const items = [
     { label: isFavorite ? "Saved" : "Save idea", icon: Heart, onClick: toggle, active: isFavorite },
-    { label: "Send to artist", icon: ExternalLink, onClick: sendToArtist },
+    { label: "Artist chat coming soon", icon: ExternalLink, onClick: sendToArtist },
     { label: "Print stencil", icon: Printer, onClick: printDesign },
     { label: "PNG", icon: Download, onClick: downloadPNG },
     { label: "PDF", icon: FileText, onClick: downloadPDF },
