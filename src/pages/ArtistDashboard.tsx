@@ -87,7 +87,7 @@ const ArtistDashboard = () => {
   const [payments, setPayments] = useState<any[]>([]);
   const [consultations, setConsultations] = useState<any[]>([]);
   const [certs, setCerts] = useState<any[]>([]);
-  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);
+  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);\n  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [newCert, setNewCert] = useState({ name: "", issuing_body: "", url: "" });
   const [availability, setAvailability] = useState<AvailabilityHours>(defaultHours);
   const [savingHours, setSavingHours] = useState(false);
@@ -98,7 +98,7 @@ const ArtistDashboard = () => {
       const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes, portfolioRes, availabilityRes] = await Promise.all([
         supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
-        supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "completed"),
+        supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "captured"),
         supabase.from("consultations").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("portfolio_items").select("id,media_url,approved").eq("artist_id", artistProfile.id).order("created_at", { ascending: true }),
@@ -118,7 +118,7 @@ const ArtistDashboard = () => {
       const portfolio = await Promise.all((portfolioRes.data || []).map(async item => ({
         id: item.id, path: item.media_url, url: await resolveImage(item.media_url), approved: item.approved === true,
       })));
-      setPortfolioItems(portfolio);
+      setPortfolioItems(portfolio);\n      setAvatarPreview(artistProfile.avatar_url ? await resolveImage(artistProfile.avatar_url) : null);
       const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
       const savedHours: AvailabilityHours = Object.fromEntries(dayNames.map(day => [day, { start: "10:00", end: "18:00", off: true }]));
       for (const row of availabilityRes.data || []) {
@@ -268,7 +268,7 @@ const ArtistDashboard = () => {
           <p className="text-muted-foreground text-xs mt-1">Artist Dashboard</p>
         </div>
         <div className="flex items-center gap-3 mb-8 p-3 rounded-lg bg-secondary/50">
-          <img src={artistProfile.avatar_url || "https://via.placeholder.com/40"} alt={artistProfile.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
+          <img src={avatarPreview || "https://via.placeholder.com/40"} alt={artistProfile.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
           <div>
             <p className="text-foreground text-sm font-medium">{artistProfile.name}</p>
             <p className="text-gold text-xs">{artistProfile.specialty}</p>
