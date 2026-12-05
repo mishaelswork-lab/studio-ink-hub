@@ -66,7 +66,7 @@ const CustomerDashboard = () => {
       if (conversationsRes.error) toast.error("Could not load your chats");
       setBookings((bookingsRes.data ?? []) as unknown as BookingView[]);
       setConversations((conversationsRes.data ?? []) as unknown as ConversationView[]);
-      setReviewedBookingIds(new Set((reviewsRes.data ?? []).map(review => review.booking_id)));
+      setReviewedBookingIds(new Set((reviewsRes.data ?? []).map(review => review.booking_id).filter((id): id is string => Boolean(id))));
       setLoading(false);
     };
     void fetchData();
