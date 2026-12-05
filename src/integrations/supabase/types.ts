@@ -1339,6 +1339,26 @@ export type Database = {
           reel_id: string
         }[]
       }
+      admin_remove_reel: {
+        Args: { p_reason: string; p_reel_id: string }
+        Returns: boolean
+      }
+      admin_set_featured_artist: {
+        Args: {
+          p_active: boolean
+          p_artist_id: string
+          p_expires_at?: string | null
+          p_priority?: number
+        }
+        Returns: {
+          active: boolean
+          artist_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          priority: number
+        }
+      }
       admin_write_audit: {
         Args: {
           p_action: string
