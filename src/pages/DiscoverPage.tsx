@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, memo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { useQuery } from "@tanstack/react-query";
@@ -50,6 +50,7 @@ const loadImage = (src: string) =>
 
 const useDesignActions = (design: DesignRow) => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleShare = async () => {
     const ok = await shareLink({
@@ -124,7 +125,18 @@ const useDesignActions = (design: DesignRow) => {
 
   const sendToArtist = async () => {
     if (!user) { toast.error("Sign in to contact an artist"); return; }
-    toast.info("Secure artist chat is being connected. Open an artist profile to book while messaging is being completed.");
+    if (!design.artist_id) { toast.info("This inspiration is not linked to an ArtSpace artist yet."); return; }
+    const { data: existing, error } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("customer_id", user.id)
+      .eq("artist_id", design.artist_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) { toast.error("Could not open artist conversation"); return; }
+    if (existing?.id) navigate("/consultation/" + existing.id);
+    else navigate("/consult/" + design.artist_id);
   };
 
   return { handleShare, downloadPNG, downloadPDF, printDesign, sendToArtist };
@@ -141,7 +153,7 @@ const ActionRow = ({
 
   const items = [
     { label: isFavorite ? "Saved" : "Save idea", icon: Heart, onClick: toggle, active: isFavorite },
-    { label: "Artist chat coming soon", icon: ExternalLink, onClick: sendToArtist },
+    { label: "Message artist", icon: ExternalLink, onClick: sendToArtist },
     { label: "Print stencil", icon: Printer, onClick: printDesign },
     { label: "PNG", icon: Download, onClick: downloadPNG },
     { label: "PDF", icon: FileText, onClick: downloadPDF },
