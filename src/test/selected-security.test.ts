@@ -1,14 +1,21 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
+// Live RLS suites require explicit disposable test credentials. Never use production credentials in CI.
+const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+);
+const testUrl = import.meta.env.VITE_SUPABASE_URL || "http://127.0.0.1:54321";
+const testKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "test-anon-key";
+
 const anon = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  testUrl,
+  testKey,
   { auth: { persistSession: false } },
 );
 const otherUser = "00000000-0000-0000-0000-000000000001";
 
-describe("Selected public access rules", () => {
+describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
   it("exposes exactly the five existing public setting groups", async () => {
     const { data, error } = await anon.from("platform_settings").select("key");
     expect(error).toBeNull();
