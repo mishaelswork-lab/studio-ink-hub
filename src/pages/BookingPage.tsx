@@ -7,12 +7,13 @@ import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 
 const BookingPage = () => {
   const { artistId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [dbArtist, setDbArtist] = useState<any>(null);
+  const [dbArtist, setDbArtist] = useState<Database["public"]["Tables"]["artists"]["Row"] | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [form, setForm] = useState({
