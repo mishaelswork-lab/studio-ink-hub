@@ -162,7 +162,7 @@ const CustomerDashboard = () => {
             </div>
             <div className="space-y-4">
               {activeBookings.map(booking => {
-                const bookingDt = parseBookingDateTime(booking.date, booking.time);
+                const bookingDt = parseBookingDateTime(booking.starts_at);
                 const isToday = bookingDt && bookingDateKey(new Date()) === bookingDateKey(bookingDt);
                 const artist = booking.artists;
                 return (
