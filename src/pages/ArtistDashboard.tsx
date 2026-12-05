@@ -109,12 +109,6 @@ const ArtistDashboard = () => {
       setPayments(paymentsRes.data || []);
       setConsultations(consultationsRes.data || []);
       setCerts(certsRes.data || []);
-      const resolveImage = async (path: string) => {
-        if (/^https:\/\//i.test(path)) return path;
-        const { data, error } = await supabase.storage.from("portfolio-private").createSignedUrl(path, 60 * 60);
-        if (error || !data?.signedUrl) throw error || new Error("Could not sign portfolio image");
-        return data.signedUrl;
-      };
       const portfolio = await Promise.all((portfolioRes.data || []).map(async item => ({
         id: item.id, path: item.media_url, url: await resolveImage(item.media_url), approved: item.approved === true,
       })));
