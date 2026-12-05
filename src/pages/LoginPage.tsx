@@ -68,7 +68,7 @@ const LoginPage = () => {
         const { error } = await supabase.auth.signUp({
           email, password,
           options: {
-            data: { display_name: displayName || email },
+            data: { display_name: displayName || email, age_confirmed: ageOk, privacy_consent: consent, terms_accepted: true, consent_policy_version: "v1" },
             emailRedirectTo: window.location.origin + (nextPath ?? ""),
           },
         });
