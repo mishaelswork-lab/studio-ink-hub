@@ -53,8 +53,9 @@ export function artistStudios(artists: NonNullable<ReturnType<typeof usePublicAr
       name,
       location: "Bengaluru",
       image: members[0]?.portfolio[0] || "/placeholder.svg",
-      rating: members[0]?.rating || 0,
-      reviewCount: members[0]?.reviewCount || 0,
+      rating: members.reduce((sum, artist) => sum + artist.rating * artist.review_count, 0) /
+        Math.max(1, members.reduce((sum, artist) => sum + artist.review_count, 0)),
+      reviewCount: members.reduce((sum, artist) => sum + artist.review_count, 0),
     };
   });
 }
