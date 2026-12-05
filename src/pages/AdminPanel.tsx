@@ -85,7 +85,6 @@ const AdminPanel = () => {
       supabase.from("change_audit_log").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("content_reports").select("*").order("created_at", { ascending: false }).limit(200),
     ]);
-    const artistIds = (artistsRes.data || []).map(a => a.id);
     let portfolios: Record<string, Array<{ id: string; url: string; approved: boolean }>> = {};
     const reviewIds = (artistsRes.data || []).filter(a => a.status === "pending" || a.status === "suspended").map(a => a.id);
     if (reviewIds.length) {
