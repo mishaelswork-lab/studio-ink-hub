@@ -204,7 +204,8 @@ const ArtistDashboard = () => {
   const handlePortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !artistProfile) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Only JPG, PNG or WEBP images are supported"); return; }\n    if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Only JPG, PNG or WEBP images are supported"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
 
     const { uploadMedia } = await import("@/lib/mediaUpload");
     let path: string;
