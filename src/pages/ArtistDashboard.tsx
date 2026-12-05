@@ -87,7 +87,8 @@ const ArtistDashboard = () => {
   const [payments, setPayments] = useState<any[]>([]);
   const [consultations, setConsultations] = useState<any[]>([]);
   const [certs, setCerts] = useState<any[]>([]);
-  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);\n  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [newCert, setNewCert] = useState({ name: "", issuing_body: "", url: "" });
   const [availability, setAvailability] = useState<AvailabilityHours>(defaultHours);
   const [savingHours, setSavingHours] = useState(false);
