@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-import { Users, CalendarDays, BarChart3, Settings, LogOut, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap } from "lucide-react";
+import { Users, CalendarDays, BarChart3, Settings, LogOut, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +17,7 @@ const adminTabs = [
   { id: "overview", label: "Overview", icon: BarChart3 },
   { id: "artists", label: "Artists", icon: Users },
   { id: "applications", label: "Applications", icon: ShieldCheck },
+  { id: "portfolio", label: "Portfolio", icon: Images },
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "reels", label: "Reels", icon: Film },
   { id: "moderation", label: "Moderation", icon: Shield },
@@ -42,7 +43,7 @@ type FeaturedArtistWithArtist = TableRow<"featured_artists"> & {
 };
 type ContentReportRow = TableRow<"content_reports">;
 type AuditLogRow = TableRow<"admin_audit_log">;
-type ReviewMediaItem = { id: string; url: string; approved: boolean };
+type ReviewMediaItem = { id: string; url: string; approved: boolean; caption: string | null };
 
 
 // AddArtistDialog moved to its own lazy chunk for smaller initial admin bundle.
@@ -59,6 +60,7 @@ const AdminPanel = () => {
   const [auditLog, setAuditLog] = useState<AuditLogRow[]>([]);
   const [featuredArtists, setFeaturedArtists] = useState<FeaturedArtistWithArtist[]>([]);
   const [reviewMedia, setReviewMedia] = useState<Record<string, ReviewMediaItem[]>>({});
+  const [pendingPortfolioMedia, setPendingPortfolioMedia] = useState<Record<string, ReviewMediaItem[]>>({});
   const [adminNote, setAdminNote] = useState<Record<string, string>>({});
   const [rejectDialog, setRejectDialog] = useState<{ id: string; caption: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -109,21 +111,33 @@ const AdminPanel = () => {
     setFeaturedArtists((fArtRes.data || []) as FeaturedArtistWithArtist[]);
     setContentReports((ugcRes.data || []) as ContentReportRow[]);
 
-    const reviewIds = (artistsRes.data || [])
-      .filter(artist => artist.status === "pending" || artist.status === "suspended")
-      .map(artist => artist.id);
+    const reviewIds = (artistsRes.data || []).map(artist => artist.id);
     if (reviewIds.length) {
       const { data: mediaData, error: mediaError } = await supabase.functions.invoke("admin-artist-review-media", {
         body: { artist_ids: reviewIds },
       });
       if (mediaError) {
         setReviewMedia({});
+        setPendingPortfolioMedia({});
         toast.error("Artist review media is unavailable until the admin media function is deployed");
       } else {
-        setReviewMedia((mediaData?.portfolios || {}) as Record<string, ReviewMediaItem[]>);
+        const allMedia = (mediaData?.portfolios || {}) as Record<string, ReviewMediaItem[]>;
+        const applicationMedia: Record<string, ReviewMediaItem[]> = {};
+        const pendingMedia: Record<string, ReviewMediaItem[]> = {};
+        for (const artist of artistsRes.data || []) {
+          const items = allMedia[artist.id] || [];
+          if (artist.status === "pending" || artist.status === "suspended") {
+            applicationMedia[artist.id] = items;
+          } else if (artist.status === "active" && items.length) {
+            pendingMedia[artist.id] = items.filter(item => !item.approved);
+          }
+        }
+        setReviewMedia(applicationMedia);
+        setPendingPortfolioMedia(pendingMedia);
       }
     } else {
       setReviewMedia({});
+      setPendingPortfolioMedia({});
     }
   };
 
@@ -197,6 +211,18 @@ const AdminPanel = () => {
     setArtistRejectDialog(null);
     setArtistRejectReason("");
     fetchData();
+  };
+
+  const handleReviewPortfolioItem = async (itemId: string, decision: "approve" | "reject") => {
+    if (!isAdmin) { toast.error("Admin access required"); return; }
+    const { error } = await supabase.rpc("admin_review_portfolio_item", {
+      p_item_id: itemId,
+      p_decision: decision,
+      p_reason: decision === "reject" ? "Rejected during admin portfolio review" : null,
+    });
+    if (error) { toast.error(error.message || "Could not review portfolio item"); return; }
+    toast.success(decision === "approve" ? "Portfolio photo approved" : "Portfolio photo rejected");
+    await fetchData();
   };
 
   const handleApproveReel = async (id: string) => {
@@ -512,6 +538,33 @@ const AdminPanel = () => {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {activeTab === "portfolio" && (
+          <div>
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Pending portfolio photos</h2>
+            <p className="text-muted-foreground text-sm mb-6">New photos from approved artists stay private until an administrator approves them.</p>
+            {Object.keys(pendingPortfolioMedia).length === 0 && <p className="text-muted-foreground">No pending portfolio photos.</p>}
+            <div className="space-y-6">
+              {dbArtists.filter(artist => (pendingPortfolioMedia[artist.id] || []).length > 0).map(artist => (
+                <section key={artist.id} className="bg-card border border-border rounded-lg p-5">
+                  <h3 className="font-medium text-foreground mb-4">{artist.name || "Artist"} · {artist.studio_name || "Independent"}</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {(pendingPortfolioMedia[artist.id] || []).map(item => (
+                      <article key={item.id} className="border border-border rounded-md overflow-hidden">
+                        <img src={item.url} alt={item.caption || "Pending portfolio photo"} width={400} height={400} loading="lazy" decoding="async" className="w-full aspect-square object-cover" />
+                        <div className="p-3 space-y-2">
+                          {item.caption && <p className="text-xs text-muted-foreground line-clamp-2">{item.caption}</p>}
+                          <Button size="sm" variant="gold" className="w-full" onClick={() => handleReviewPortfolioItem(item.id, "approve")}>Approve</Button>
+                          <Button size="sm" variant="outline" className="w-full text-destructive" onClick={() => handleReviewPortfolioItem(item.id, "reject")}>Reject</Button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
           </div>
         )}
 
