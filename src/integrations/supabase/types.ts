@@ -1302,6 +1302,14 @@ export type Database = {
         Args: { p_artist_id: string; p_brief: string }
         Returns: string
       }
+      is_conversation_peer_blocked: {
+        Args: { p_conversation_id: string }
+        Returns: boolean
+      }
+      toggle_conversation_peer_block: {
+        Args: { p_conversation_id: string }
+        Returns: boolean
+      }
       admin_moderate_design: {
         Args: { p_design_id: string; p_reason?: string }
         Returns: boolean
