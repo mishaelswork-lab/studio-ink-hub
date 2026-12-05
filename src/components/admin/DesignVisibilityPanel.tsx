@@ -26,8 +26,9 @@ export default function DesignVisibilityPanel() {
       toast.error("Admin access required");
       return;
     }
-    const { data, error } = await supabase.rpc("admin_moderate_design", {
+    const { data, error } = await supabase.rpc("admin_set_design_visibility", {
       p_design_id: id,
+      p_is_public: false,
       p_reason: "Unpublished by an administrator",
     });
     if (error || data !== true) {
