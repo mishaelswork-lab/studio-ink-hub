@@ -60,15 +60,19 @@ Deno.serve(async (req: Request) => {
 
   if (itemsError) return json({ error: "Could not load approved portfolios" }, 500);
 
-  const { data: reviewRows, error: reviewsError } = await admin
-    .from("reviews")
-    .select("artist_id,rating")
-    .in("artist_id", artistIds)
-    .eq("status", "approved");
-  if (reviewsError) return json({ error: "Could not load approved artist ratings" }, 500);
+  let reviewRows: Array<{ artist_id: string; rating: number }> = [];
+  if (artistIds.length > 0) {
+    const { data, error: reviewsError } = await admin
+      .from("reviews")
+      .select("artist_id,rating")
+      .in("artist_id", artistIds)
+      .eq("status", "approved");
+    if (reviewsError) return json({ error: "Could not load approved artist ratings" }, 500);
+    reviewRows = (data || []) as Array<{ artist_id: string; rating: number }>;
+  }
 
   const ratingTotals = new Map<string, { total: number; count: number }>();
-  for (const review of reviewRows || []) {
+  for (const review of reviewRows) {
     const current = ratingTotals.get(review.artist_id) || { total: 0, count: 0 };
     current.total += Number(review.rating) || 0;
     current.count += 1;
