@@ -1,21 +1,35 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export const isPublishedArtist = (artist: { application_status: string; available: boolean | null; portfolio_images: string[] | null }) =>
-  artist.application_status === "approved" && artist.available === true && new Set(artist.portfolio_images || []).size >= 2;
+type PublicArtist = {
+  id: string;
+  name: string;
+  specialty: string | null;
+  studio_name: string | null;
+  avatar_url: string | null;
+  hourly_rate: number;
+  rating: number;
+  available: boolean;
+  portfolio: string[];
+  studioName: string;
+  studioId: string;
+  avatar: string;
+  reviewCount: number;
+};
 
 export function usePublicArtists() {
   return useQuery({
     queryKey: ["public-artists"],
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("artists")
-        .select("id,name,specialty,studio_name,avatar_url,portfolio_images,hourly_rate,rating,available,application_status")
-        .eq("application_status", "approved").eq("available", true);
+    queryFn: async (): Promise<PublicArtist[]> => {
+      const { data, error } = await supabase.functions.invoke("public-artist-discovery");
       if (error) throw error;
-      return (data || []).filter(isPublishedArtist).map(a => ({
-        ...a, studioName: a.studio_name || "Independent artist", studioId: a.studio_name || "Independent artist",
-        avatar: a.avatar_url || "/placeholder.svg", portfolio: a.portfolio_images || [], hourlyRate: a.hourly_rate, reviewCount: 0,
+      return ((data?.artists || []) as Omit<PublicArtist, "studioName" | "studioId" | "avatar" | "reviewCount">[]).map(a => ({
+        ...a,
+        studioName: a.studio_name || "Independent artist",
+        studioId: a.studio_name || "Independent artist",
+        avatar: a.avatar_url || "/placeholder.svg",
+        reviewCount: 0,
       }));
     },
   });
@@ -24,6 +38,13 @@ export function usePublicArtists() {
 export function artistStudios(artists: NonNullable<ReturnType<typeof usePublicArtists>["data"]>) {
   return Array.from(new Set(artists.map(a => a.studioName))).map(name => {
     const members = artists.filter(a => a.studioName === name);
-    return { id: name, name, location: "Bengaluru", image: members[0]?.portfolio[0] || "/placeholder.svg", rating: members[0]?.rating || 0, reviewCount: 0 };
+    return {
+      id: name,
+      name,
+      location: "Bengaluru",
+      image: members[0]?.portfolio[0] || "/placeholder.svg",
+      rating: members[0]?.rating || 0,
+      reviewCount: members[0]?.reviewCount || 0,
+    };
   });
 }
