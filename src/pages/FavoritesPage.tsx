@@ -9,15 +9,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import { usePublicArtists } from "@/hooks/usePublicArtists";
+import type { Database } from "@/integrations/supabase/types";
+
+type FavoriteRow = Database["public"]["Tables"]["favorites"]["Row"];
+type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
+type ReelRow = Database["public"]["Tables"]["reels"]["Row"] & { artists: Pick<ArtistRow, "name" | "avatar_url"> | null };
+type DesignRow = Database["public"]["Tables"]["designs"]["Row"];
 
 const FavoritesPage = () => {
   const { user } = useAuth();
-  const [favorites, setFavorites] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteRow[]>([]);
   const [favoriteArtistIds, setFavoriteArtistIds] = useState<string[]>([]);
   const { data: publicArtists = [] } = usePublicArtists();
   const artists = useMemo(() => publicArtists.filter(artist => favoriteArtistIds.includes(artist.id)), [publicArtists, favoriteArtistIds]);
-  const [reels, setReels] = useState<any[]>([]);
-  const [designs, setDesigns] = useState<any[]>([]);
+  const [reels, setReels] = useState<ReelRow[]>([]);
+  const [designs, setDesigns] = useState<DesignRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"artists" | "reels" | "designs">("artists");
 
