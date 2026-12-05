@@ -357,8 +357,8 @@ const ArtistDashboard = () => {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {portfolioItems.map((item, i) => (
-                <div key={i} className="aspect-square rounded-lg overflow-hidden border border-border">
-                  <img src={img} alt={`Work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+                <div key={item.id} className="aspect-square rounded-lg overflow-hidden border border-border">
+                  <img src={item.url} alt={`Work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
                 </div>
               ))}
               <label className="aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center hover:border-gold/30 transition-colors cursor-pointer">
