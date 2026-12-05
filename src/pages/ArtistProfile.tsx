@@ -83,7 +83,7 @@ const ArtistProfile = () => {
   const specialty = artist.specialty;
   const studioName = artist.studio_name;
   const experience = `${artist.experience_years || 0} years`;
-  const rating = reviews.length ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length : 0;
+  const rating = Number(artist.rating || 0);
   const bio = artist.bio;
   const hourlyRate = artist.hourly_rate;
   const avatarUrl = artist.avatar_url || "/placeholder.svg";
@@ -101,7 +101,7 @@ const ArtistProfile = () => {
     image: avatarUrl,
     description: bio,
     address: { "@type": "PostalAddress", addressCountry: "IN" },
-    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: reviews.length || 1 } : undefined,
+    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: Number(artist.reviewCount || reviews.length || 1) } : undefined,
     worksFor: { "@type": "Organization", name: studioName },
     offers: { "@type": "Offer", price: hourlyRate, priceCurrency: "INR" },
   };
