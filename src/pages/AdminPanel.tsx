@@ -293,16 +293,25 @@ const AdminPanel = () => {
   const handleContentReport = async (r: ContentReportRow, action: "remove" | "dismiss") => {
     if (!isAdmin || !user) { toast.error("Admin access required"); return; }
     if (action === "remove") {
-      if (r.content_type !== "reel") {
-        toast.error("This report type requires manual review; it has not been resolved.");
+      const reason = adminNote[r.id] || "Removed after content report review";
+      if (r.content_type === "reel") {
+        const { error } = await supabase.rpc("admin_remove_reel", {
+          p_reel_id: r.content_id,
+          p_reason: reason,
+        });
+        if (error) { toast.error(error.message || "Could not remove reported reel"); return; }
+        toast.success("Reported reel removed from public moderation");
+      } else if (r.content_type === "design") {
+        const { error } = await supabase.rpc("admin_moderate_design", {
+          p_design_id: r.content_id,
+          p_reason: reason,
+        });
+        if (error) { toast.error(error.message || "Could not unpublish reported design"); return; }
+        toast.success("Reported design unpublished");
+      } else {
+        toast.error("Artist and message reports require manual review; no automatic removal was performed.");
         return;
       }
-      const { error } = await supabase.rpc("admin_remove_reel", {
-        p_reel_id: r.content_id,
-        p_reason: adminNote[r.id] || "Removed after content report review",
-      });
-      if (error) { toast.error(error.message || "Could not remove reported reel"); return; }
-      toast.success("Reported reel removed from public moderation");
     } else {
       await writeAudit("content_report_dismissed", r.content_type, r.content_id, adminNote[r.id] || undefined);
       toast.success("Report dismissed");
