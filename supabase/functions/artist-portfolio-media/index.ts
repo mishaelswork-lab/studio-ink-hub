@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
       if (error || !data?.signedUrl) continue;
       signedUrl = data.signedUrl;
     }
-    portfolio.push({ id: item.id, path: item.media_url, url: signedUrl, approved: item.approved === true, moderation_status: item.moderation_status });
+    portfolio.push({ id: item.id, path: item.media_url, url: signedUrl, approved: item.approved === true, moderation_status: item.approved === true ? "approved" : item.moderation_status });
   }
 
   let avatarUrl = artist.avatar_url;
