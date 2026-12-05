@@ -33,7 +33,7 @@ serve(async (req) => {
             (message as { role?: unknown }).role === "user" &&
             typeof (message as { content?: unknown }).content === "string")
           .slice(-20)
-          .map((message) => ({ role: "user", content: message.content.slice(0, 2000) }))
+          .map((message): UserTurn => ({ role: "user", content: message.content.slice(0, 2000) }))
           .filter((message) => message.content.trim().length > 0)
       : [];
 
