@@ -29,7 +29,9 @@ const ConsultationChat = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversation, setConversation] = useState<any>(null);
   const [otherParty, setOtherParty] = useState<{ name: string }>({ name: "User" });
-  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockedByPeer, setBlockedByPeer] = useState(false);
+  const isBlocked = blockedByMe || blockedByPeer;
   const [blockLoading, setBlockLoading] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
@@ -71,10 +73,12 @@ const ConsultationChat = () => {
       if (!peerError && peer) {
         setOtherParty({ name: peer.peer_name || "User" });
       }
-      const { data: blockedState } = await supabase.rpc("is_conversation_peer_blocked", {
+      const { data: blockedState } = await supabase.rpc("get_conversation_block_state", {
         p_conversation_id: conversationId,
       });
-      setIsBlocked(blockedState === true);
+      const blockRow = Array.isArray(blockedState) ? blockedState[0] : blockedState;
+      setBlockedByMe(blockRow?.blocked_by_me === true);
+      setBlockedByPeer(blockRow?.blocked_by_peer === true);
 
       const { data: rows, error: messagesError } = await supabase
         .from("messages")
@@ -179,18 +183,24 @@ const ConsultationChat = () => {
   }, [messages]);
 
   const toggleBlock = async () => {
-    if (!conversationId) return;
+    if (!conversationId || (blockedByPeer && !blockedByMe)) return;
     setBlockLoading(true);
     const { data, error } = await supabase.rpc("toggle_conversation_peer_block", {
       p_conversation_id: conversationId,
     });
-    setBlockLoading(false);
     if (error) {
+      setBlockLoading(false);
       toast.error(error.message || "Could not update block");
       return;
     }
-    setIsBlocked(data === true);
-    toast.success(data ? "User blocked" : "User unblocked");
+    const { data: state } = await supabase.rpc("get_conversation_block_state", {
+      p_conversation_id: conversationId,
+    });
+    const row = Array.isArray(state) ? state[0] : state;
+    setBlockedByMe(row?.blocked_by_me === true);
+    setBlockedByPeer(row?.blocked_by_peer === true);
+    setBlockLoading(false);
+    toast.success(data ? "User blocked" : "Your block was removed");
   };
 
   const handleSend = () => {
@@ -236,14 +246,14 @@ const ConsultationChat = () => {
           <div className="w-9 h-9 rounded-full bg-gold/10 flex items-center justify-center text-gold font-semibold">{otherParty.name.slice(0, 1).toUpperCase()}</div>
           <div className="flex-1"><p className="text-foreground text-sm font-medium">{otherParty.name}</p><p className="text-muted-foreground text-xs">Design conversation</p></div>
           {messages.length > 0 && <button onClick={() => setReportOpen(true)} title="Report latest message" className="text-muted-foreground hover:text-destructive p-1.5"><Flag className="w-4 h-4" /></button>}
-          <button onClick={() => void toggleBlock()} disabled={blockLoading} title={isBlocked ? "Unblock user" : "Block user"} className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}><Ban className="w-4 h-4" /></button>
+          <button onClick={() => void toggleBlock()} disabled={blockLoading} title={blockedByPeer && !blockedByMe ? "This user has blocked you" : blockedByMe ? "Unblock user" : "Block user"} disabled={blockLoading || (blockedByPeer && !blockedByMe)} className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}><Ban className="w-4 h-4" /></button>
           {!online && <div className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md"><WifiOff className="w-3 h-3" /> Offline</div>}
           {online && queueCount > 0 && <div className="text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md">Sending {queueCount}…</div>}
         </div>
 
         {messages.length > 0 && <ReportDialog open={reportOpen} onOpenChange={setReportOpen} contentType="message" contentId={messages[messages.length - 1].id} label="latest message" />}
 
-        {isBlocked && <div className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">You have blocked this user. Unblock to send messages again.</div>}
+        {blockedByMe && <div className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">You blocked this user. Unblock to send messages again.</div>}{blockedByPeer && !blockedByMe && <div className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">This user has blocked you. Messaging is unavailable.</div>}
 
         {conversation?.design_requests?.brief && (
           <div className="bg-gold/5 border border-gold/20 rounded-lg p-3 mb-4">
