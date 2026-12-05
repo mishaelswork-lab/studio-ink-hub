@@ -9,7 +9,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { enqueueMessage, subscribeQueue, removeFromQueue, type QueuedMessage } from "@/lib/offlineQueue";
 import ReportDialog from "@/components/safety/ReportDialog";
-import { useBlock } from "@/hooks/useBlock";
 
 type DeliveryStatus = "queued" | "sending" | "sent" | "read" | "failed";
 
@@ -30,14 +29,14 @@ const ConsultationChat = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversation, setConversation] = useState<any>(null);
   const [otherParty, setOtherParty] = useState<{ name: string }>({ name: "User" });
-  const [otherUserId, setOtherUserId] = useState<string | null>(null);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockLoading, setBlockLoading] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const [queueCount, setQueueCount] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(otherUserId);
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -70,9 +69,12 @@ const ConsultationChat = () => {
       });
       const peer = Array.isArray(peerData) ? peerData[0] : peerData;
       if (!peerError && peer) {
-        setOtherUserId(peer.peer_user_id);
         setOtherParty({ name: peer.peer_name || "User" });
       }
+      const { data: blockedState } = await supabase.rpc("is_conversation_peer_blocked", {
+        p_conversation_id: conversationId,
+      });
+      setIsBlocked(blockedState === true);
 
       const { data: rows, error: messagesError } = await supabase
         .from("messages")
@@ -175,6 +177,21 @@ const ConsultationChat = () => {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  const toggleBlock = async () => {
+    if (!conversationId) return;
+    setBlockLoading(true);
+    const { data, error } = await supabase.rpc("toggle_conversation_peer_block", {
+      p_conversation_id: conversationId,
+    });
+    setBlockLoading(false);
+    if (error) {
+      toast.error(error.message || "Could not update block");
+      return;
+    }
+    setIsBlocked(data === true);
+    toast.success(data ? "User blocked" : "User unblocked");
+  };
 
   const handleSend = () => {
     const text = input.trim();
