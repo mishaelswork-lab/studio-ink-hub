@@ -9,8 +9,29 @@ import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
 import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 
 
+type RazorpayPaymentResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayCheckoutOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: { email?: string | null };
+  theme: { color: string };
+  handler: (response: RazorpayPaymentResponse) => void | Promise<void>;
+  modal?: { ondismiss?: () => void };
+};
+
 declare global {
-  interface Window { Razorpay: any }
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => { open: () => void };
+  }
 }
 
 const loadRazorpay = () =>
@@ -83,7 +104,12 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
       if (error || !order?.order_id) throw new Error("Could not create payment order");
 
       await new Promise<void>((resolve, reject) => {
-        const checkout = new window.Razorpay({
+        const RazorpayCheckout = window.Razorpay;
+        if (!RazorpayCheckout) {
+          reject(new Error("Secure checkout is unavailable"));
+          return;
+        }
+        const checkout = new RazorpayCheckout({
           key: order.key_id,
           amount: order.amount,
           currency: order.currency,
@@ -92,7 +118,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
           order_id: order.order_id,
           prefill: { email: user.email },
           theme: { color: "#c9a96e" },
-          handler: async (response: any) => {
+          handler: async (response: RazorpayPaymentResponse) => {
             try {
               const verification = await supabase.functions.invoke("verify-razorpay-payment", {
                 body: {
