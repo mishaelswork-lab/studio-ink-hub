@@ -25,16 +25,18 @@ const ArtistProfile = () => {
   const [loading, setLoading] = useState(true);
   const { isFavorite, toggle: toggleFav, loading: favLoading } = useFavorite("artist", id);
   const [reportOpen, setReportOpen] = useState(false);
-  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.user_id);
+  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.id);
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
     const fetchAll = async () => {
-      const [{ data: art }, { data: revs }, { data: certData }] = await Promise.all([
-        supabase.from("artists").select("*").eq("id", id).eq("application_status", "approved").eq("available", true).maybeSingle(),
+      const [{ data: mediaData, error: mediaError }, { data: revs }, { data: certData }] = await Promise.all([
+        supabase.functions.invoke("public-artist-discovery", { body: { artist_id: id } }),
         supabase.from("reviews").select("rating, comment, created_at").eq("artist_id", id).order("created_at", { ascending: false }).limit(10),
         supabase.from("artist_certifications").select("*").eq("artist_id", id).order("created_at", { ascending: false }),
       ]);
+      if (mediaError) toast.error("Could not load artist profile");
+      const art = !mediaError ? (mediaData?.artists || [])[0] || null : null;
       setDbArtist(art);
       setReviews(revs || []);
       setCerts(certData || []);
@@ -45,7 +47,7 @@ const ArtistProfile = () => {
     const channel = supabase
       .channel(`artist-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "artists", filter: `id=eq.${id}` }, (payload) => {
-        if ((payload.new as any).application_status !== "approved" || !(payload.new as any).available) setDbArtist(null);
+        if ((payload.new as any).status !== "active" || !(payload.new as any).available) setDbArtist(null);
         else setDbArtist((prev: any) => ({ ...prev, ...(payload.new as object) }));
         const wasAvail = (payload.old as any)?.available;
         const isAvail = (payload.new as any)?.available;
@@ -80,11 +82,11 @@ const ArtistProfile = () => {
   const specialty = artist.specialty;
   const studioName = artist.studio_name;
   const experience = `${artist.experience_years || 0} years`;
-  const rating = artist.rating;
+  const rating = reviews.length ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length : 0;
   const bio = artist.bio;
   const hourlyRate = artist.hourly_rate;
   const avatarUrl = artist.avatar_url || "/placeholder.svg";
-  const portfolio: string[] = artist.portfolio_images || [];
+  const portfolio: string[] = artist.portfolio || [];
   const available = artist.available;
   const artistId = artist.id;
   const hasCerts = certs.length > 0;
