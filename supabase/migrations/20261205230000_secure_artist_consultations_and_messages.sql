@@ -225,9 +225,9 @@ CREATE POLICY consultation_messages_recipient_read_receipt ON public.consultatio
     )
   );
 
+REVOKE ALL ON public.consultations, public.consultation_messages FROM anon, authenticated;
 GRANT SELECT ON public.consultations TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.consultation_messages TO authenticated;
-REVOKE ALL ON public.consultations, public.consultation_messages FROM anon;
 
 -- Keep reference images private and scoped to the two participants in a consultation.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
