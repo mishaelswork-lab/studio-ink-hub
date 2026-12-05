@@ -10,12 +10,16 @@
  * an empty result set — both mean no cross-user data leaked.
  */
 import { describe, expect, it } from "vitest";
+
+// Live RLS suites require explicit disposable test credentials. Never use production credentials in CI.
+const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+);
+const testUrl = import.meta.env.VITE_SUPABASE_URL || "http://127.0.0.1:54321";
+const testKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "test-anon-key";
 import { createClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-
-const anon = createClient(url, key, { auth: { persistSession: false } });
+const anon = createClient(testUrl, testKey, { auth: { persistSession: false } });
 
 /** Tables that must never expose rows to an unauthenticated caller. */
 const PRIVATE_TABLES = [
@@ -46,7 +50,7 @@ const PUBLIC_TABLES = ["artists", "reels", "daily_designs", "featured_artists", 
 
 const FAKE_ID = "00000000-0000-0000-0000-000000000001";
 
-describe("RLS: anonymous reads", () => {
+describe.skipIf(!integrationEnabled)("RLS: anonymous reads", () => {
   it("does not expose pending or rejected artist applications", async () => {
     const { data, error } = await anon.from("artists").select("id, application_status").neq("application_status", "approved");
     expect(error).toBeNull();
@@ -67,7 +71,7 @@ describe("RLS: anonymous reads", () => {
   });
 });
 
-describe("RLS: anonymous writes", () => {
+describe.skipIf(!integrationEnabled)("RLS: anonymous writes", () => {
   it.each(PRIVATE_TABLES)("blocks anonymous INSERT on %s", async (table) => {
     const { error } = await anon
       .from(table as never)
@@ -101,7 +105,7 @@ describe("RLS: anonymous writes", () => {
   );
 });
 
-describe("RLS: cross-user access with a fabricated owner id", () => {
+describe.skipIf(!integrationEnabled)("RLS: cross-user access with a fabricated owner id", () => {
   it("cannot read another user's profile by user_id", async () => {
     const { data, error } = await anon.from("profiles").select("*").eq("user_id", FAKE_ID);
     if (!error) expect(data ?? []).toHaveLength(0);
