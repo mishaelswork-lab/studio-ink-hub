@@ -50,8 +50,8 @@ const AddArtistDialog = ({ onAdded }: { onAdded: () => void }) => {
       setForm(emptyForm);
       setOpen(false);
       onAdded();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to add artist");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to add artist");
     } finally {
       setLoading(false);
     }
