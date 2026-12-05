@@ -75,6 +75,7 @@ Deno.serve(async (req: Request) => {
     caption: caption || null,
     source_url: sourceUrl,
     approved: false,
+    moderation_status: "pending",
   }).select("id").single();
 
   if (insertError || !item) {
