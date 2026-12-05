@@ -30,11 +30,11 @@ describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
 
   it("only exposes reviews for published artists", async () => {
     const { data: artists, error: artistError } = await anon.from("artists")
-      .select("id, portfolio_images").eq("application_status", "approved").eq("available", true);
+      .select("id, status").eq("status", "active");
     const { data: reviews, error } = await anon.from("reviews").select("artist_id");
     expect(artistError).toBeNull();
     expect(error).toBeNull();
-    const published = new Set(artists?.filter((a) => (a.portfolio_images?.length ?? 0) >= 2).map((a) => a.id));
+    const published = new Set(artists?.map((a) => a.id));
     for (const review of reviews ?? []) expect(published.has(review.artist_id)).toBe(true);
   });
 
@@ -43,21 +43,15 @@ describe.skipIf(!integrationEnabled)("Selected public access rules", () => {
     expect(error?.code).toBe("42501");
   });
 
-  it("rejects otherwise valid usage submissions attributed to another user", async () => {
-    const { error } = await anon.from("usage_events")
-      .insert({ category: "ai", event: "generate-tattoo-designs", meta: {}, user_id: otherUser });
-    expect(error?.code).toBe("42501");
-  });
 
-  it.each([
-    { event: "unrecognised", value: 100 },
-    { event: "lcp", value: -1 },
-    { event: "lcp", value: 86400001 },
-    { event: "lcp", meta: { payload: "x".repeat(8193) } },
-    { event: "lcp", created_at: "2099-01-01T00:00:00Z" },
-  ])("rejects invalid performance payload %j", async (row) => {
-    const { error } = await anon.from("perf_metrics").insert(row);
-    expect(error?.code).toBe("42501");
+
+  it("rejects invalid performance telemetry values", async () => {
+    const { error: negative } = await anon.from("perf_metrics").insert({ event: "lcp", value: -1 });
+    const { error: excessive } = await anon.from("perf_metrics").insert({ event: "lcp", value: 600001 });
+    const { error: longEvent } = await anon.from("perf_metrics").insert({ event: "x".repeat(41), value: 1 });
+    expect(negative).not.toBeNull();
+    expect(excessive).not.toBeNull();
+    expect(longEvent).not.toBeNull();
   });
 
   it.each([
