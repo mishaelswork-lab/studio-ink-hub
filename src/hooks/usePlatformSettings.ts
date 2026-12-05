@@ -7,6 +7,7 @@ export type PlatformSettings = {
     commission_percent: number;
     membership_price: number;
     membership_months: number;
+    membership_duration: "lifetime";
     featured_boost_price: number;
     featured_boost_days: number;
   };
@@ -39,9 +40,10 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   pricing: {
     cover_charge: 49,
     commission_percent: 15,
-    membership_price: 395,
+    membership_price: 399,
     membership_months: 0,
-    featured_boost_price: 500,
+    membership_duration: "lifetime",
+    featured_boost_price: 499,
     featured_boost_days: 30,
   },
   limits: { guest_design_limit: 30, ai_design_count: 10, max_upload_mb: 10, booking_window_days: 60 },
@@ -54,7 +56,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
     push_notifications: true,
     maintenance_mode: false,
   },
-  content: { tagline: "Where tattoo becomes art", announcement: "" },
+  content: { tagline: "Where art of tattoos gets a start.", announcement: "" },
 };
 
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {
