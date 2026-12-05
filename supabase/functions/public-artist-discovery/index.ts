@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
 
   let artistQuery = admin
     .from("artists")
-    .select("id,name,specialty,studio_name,avatar_url,hourly_rate,available,status")
+    .select("id,name,specialty,studio_name,avatar_url,hourly_rate,available,status,og_state_rank")
     .eq("status", "active")
     .eq("available", true)
     .order("created_at", { ascending: false })
@@ -90,6 +90,7 @@ Deno.serve(async (req: Request) => {
     result.push({
       id: artist.id,
       status: artist.status || "active",
+      og_state_rank: artist.og_state_rank,
       name: artist.name || "Artist",
       specialty: artist.specialty,
       studio_name: artist.studio_name,
