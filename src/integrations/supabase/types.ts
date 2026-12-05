@@ -1281,6 +1281,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_list_designs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          title: string
+          description: string | null
+          style: string | null
+          placement: string | null
+          image_url: string
+          is_public: boolean
+          created_at: string | null
+        }[]
+      }
+      admin_set_design_visibility: {
+        Args: { p_design_id: string; p_is_public: boolean; p_reason?: string }
+        Returns: boolean
+      }
       admin_moderate_design: {
         Args: { p_design_id: string; p_reason?: string }
         Returns: boolean
