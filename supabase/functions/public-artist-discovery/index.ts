@@ -61,7 +61,12 @@ Deno.serve(async (req: Request) => {
   if (itemsError) return json({ error: "Could not load approved portfolios" }, 500);
 
   const itemsByArtist = new Map<string, string[]>();
+  const seenMediaByArtist = new Map<string, Set<string>>();
   for (const item of items || []) {
+    const seen = seenMediaByArtist.get(item.artist_id) || new Set<string>();
+    if (seen.has(item.media_url)) continue;
+    seen.add(item.media_url);
+    seenMediaByArtist.set(item.artist_id, seen);
     const list = itemsByArtist.get(item.artist_id) || [];
     let mediaUrl = item.media_url;
     if (!/^https:\/\//i.test(mediaUrl)) {
