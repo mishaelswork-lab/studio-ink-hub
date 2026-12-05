@@ -1,0 +1,32 @@
+# ArtSpace security review — 5 Dec 2026
+
+Target backend: Tartspace Supabase project ufvabnxcpxhusbdgunmb.
+
+## Verified against the live database
+
+- The artists table has no rating, application_status, or portfolio_images columns. Artist approval uses status; portfolio media is stored separately in portfolio_items.
+- public.has_role(p_user_id, p_role) returns true only when p_user_id = auth.uid().
+- private.users_blocked_between(p_user_a, p_user_b) returns false unless the caller is one of the two users in the pair.
+- public.designs uses is_public; there is no daily_designs table.
+- The live public artist rating cannot be changed through an artists.rating field because that field does not exist.
+- Two Edge Functions are active in the project: create-razorpay-order and verify-razorpay-payment.
+
+## Git branch fixes — not deployed
+
+- Booking creation uses create_booking_hold; the client no longer supplies referral discounts or payment amounts. The order function calculates the cover charge from platform_settings and applies only the server-verified active membership discount.
+- Booking UI no longer reports success when an artist ID is missing.
+- Featured boost orders require an artist owned by the caller with status = active; finalization activates/extends the featured row only after captured-payment verification.
+- Public artist ratings are calculated from approved customer reviews by the server-side discovery function; no profile-supplied rating is trusted.
+- AI chat drops all client-supplied assistant/system/developer messages and forwards only bounded user turns with a server-owned system prompt.
+- MCP booking creation uses the canonical booking-hold RPC and Razorpay order function; the unsupported cancellation tool is not exposed.
+- New signed-media and admin design-visibility Edge Functions/RPCs are prepared but not deployed.
+
+## Remaining security blockers
+
+1. guardCors still allows wildcard origins. Before production, configure an explicit allowlist for the final web domain and approved preview origins; do not guess the production domain.
+2. The portfolio_items.media_url column is currently readable by anon/authenticated roles. Apply the prepared column-privilege migration only after the signed-media Edge Functions are deployed and verified.
+3. The OG state/rank columns and counter table are not present in the live DB. Apply the additive atomic-allocation migration before deploying code that reads/writes those fields.
+4. Admin design-visibility RPCs and the signed-media functions require Deno type-check and role/browser tests before deployment.
+5. Run integration/RLS tests with disposable test accounts after the migrations are applied. CI intentionally skips those suites when no explicit test credentials are configured.
+
+No new production migration or Edge Function deployment was performed during this review.
