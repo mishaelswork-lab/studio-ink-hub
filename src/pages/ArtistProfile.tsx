@@ -43,26 +43,29 @@ const ArtistProfile = () => {
   const { id } = useParams();
   const { user } = useAuth();
   const [dbArtist, setDbArtist] = useState<PublicArtist | null>(null);
+  const [artistOwnerId, setArtistOwnerId] = useState<string | null>(null);
   const [reviews, setReviews] = useState<ArtistReview[]>([]);
   const [certs, setCerts] = useState<ArtistCertification[]>([]);
   const [loading, setLoading] = useState(true);
   const { isFavorite, toggle: toggleFav, loading: favLoading } = useFavorite("artist", id);
   const [reportOpen, setReportOpen] = useState(false);
-  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.id);
+  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(artistOwnerId);
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
     const fetchAll = async () => {
-      const [{ data: mediaData, error: mediaError }, { data: revs }, { data: certData }] = await Promise.all([
+      const [{ data: mediaData, error: mediaError }, { data: revs }, { data: certData }, { data: ownerData }] = await Promise.all([
         supabase.functions.invoke("public-artist-discovery", { body: { artist_id: id } }),
         supabase.from("reviews").select("rating, comment, created_at").eq("artist_id", id).order("created_at", { ascending: false }).limit(10),
         supabase.from("artist_certifications").select("*").eq("artist_id", id).order("created_at", { ascending: false }),
+        supabase.from("artists").select("user_id").eq("id", id).eq("status", "active").maybeSingle(),
       ]);
       if (mediaError) toast.error("Could not load artist profile");
       const art = !mediaError ? (mediaData?.artists || [])[0] || null : null;
       setDbArtist(art);
       setReviews(revs || []);
       setCerts(certData || []);
+      setArtistOwnerId(ownerData?.user_id || null);
       setLoading(false);
     };
     fetchAll();
@@ -176,7 +179,7 @@ const ArtistProfile = () => {
                     <Flag className="w-5 h-5 text-muted-foreground" />
                   </button>
                 )}
-                {user && dbArtist?.user_id && dbArtist.user_id !== user.id && (
+                {user && artistOwnerId && artistOwnerId !== user.id && (
                   <button onClick={toggleBlock} disabled={blockLoading} className="p-2 rounded-full hover:bg-card transition-colors" aria-label={isBlocked ? "Unblock this artist" : "Block this artist"} title={isBlocked ? "Unblock" : "Block"}>
                     <Ban className={`w-5 h-5 ${isBlocked ? "text-destructive" : "text-muted-foreground"}`} />
                   </button>
