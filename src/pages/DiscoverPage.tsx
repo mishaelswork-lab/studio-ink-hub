@@ -342,7 +342,7 @@ const DesignsFeed = () => {
       status: "pending",
     });
     if (error) {
-      if ((error as any).code === "23505") toast.error("You already reported this design");
+      if (error.code === "23505") toast.error("You already reported this design");
       else toast.error("Report failed — try again");
     } else {
       toast.success("Thanks — our team will review it");
