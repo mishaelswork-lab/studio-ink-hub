@@ -113,6 +113,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
                 throw new Error("Payment verified, but the featured placement is not yet visible. Contact support; do not pay again.");
               }
               await queryClient.invalidateQueries({ queryKey: ["public-artists"] });
+              await queryClient.invalidateQueries({ queryKey: ["featured_artists_studios"] });
               toast.success("Payment verified — your featured boost is active!");
               resolve();
             } catch (error) {
