@@ -195,12 +195,14 @@ const ArtistDashboard = () => {
     if (!artistProfile) return;
     const ok = await moderate(url);
     if (!ok) return;
-    const { data: item, error } = await supabase.from("portfolio_items")
-      .insert({ artist_id: artistProfile.id, media_url: url, media_type: "image", approved: false, source_url: url })
-      .select("id")
-      .single();
-    if (error) { toast.error("Failed to import"); return; }
-    setPortfolioItems(prev => [...prev, { id: item.id, path: url, url, approved: false }]);
+    const { data: registration, error } = await supabase.functions.invoke("artist-portfolio-register", {
+      body: { media_url: url, media_type: "image", caption },
+    });
+    if (error || !registration?.item?.id) {
+      toast.error(registration?.error || error?.message || "Failed to import");
+      return;
+    }
+    setPortfolioItems(prev => [...prev, { id: registration.item.id, path: url, url, approved: false }]);
     toast.success("Portfolio photo added and queued for review");
     await refreshProfile();
   };
@@ -228,15 +230,15 @@ const ArtistDashboard = () => {
       await supabase.storage.from("portfolio-private").remove([path]);
       return;
     }
-    const { data: item, error } = await supabase.from("portfolio_items")
-      .insert({ artist_id: artistProfile.id, media_url: path, media_type: "image", approved: false })
-      .select("id")
-      .single();
-    if (error) {
+    const { data: registration, error } = await supabase.functions.invoke("artist-portfolio-register", {
+      body: { media_url: path, media_type: "image" },
+    });
+    if (error || !registration?.item?.id) {
       await supabase.storage.from("portfolio-private").remove([path]);
-      toast.error("Failed to save"); return;
+      toast.error(registration?.error || error?.message || "Failed to save");
+      return;
     }
-    setPortfolioItems(prev => [...prev, { id: item.id, path, url: signed.signedUrl, approved: false }]);
+    setPortfolioItems(prev => [...prev, { id: registration.item.id, path, url: signed.signedUrl, approved: false }]);
     toast.success("Photo added and queued for review");
     await refreshProfile();
   };
