@@ -1,24 +1,22 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Send, ImagePlus, Check, CheckCheck, AlertCircle, Loader2, WifiOff, Flag, Ban } from "lucide-react";
+import { ArrowLeft, Send, Check, CheckCheck, AlertCircle, Loader2, WifiOff, Flag, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { enqueueMessage, subscribeQueue, flushQueue, removeFromQueue, type QueuedMessage } from "@/lib/offlineQueue";
+import { enqueueMessage, subscribeQueue, removeFromQueue, type QueuedMessage } from "@/lib/offlineQueue";
 import ReportDialog from "@/components/safety/ReportDialog";
 import { useBlock } from "@/hooks/useBlock";
-
 
 type DeliveryStatus = "queued" | "sending" | "sent" | "read" | "failed";
 
 interface Message {
   id: string;
-  sender_id: string;
-  message: string | null;
-  image_url: string | null;
+  sender_id: string | null;
+  body: string | null;
   created_at: string;
   read_at?: string | null;
   _status?: DeliveryStatus;
@@ -26,23 +24,20 @@ interface Message {
 }
 
 const ConsultationChat = () => {
-  const { consultationId } = useParams();
+  const { consultationId: conversationId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [consultation, setConsultation] = useState<any>(null);
-  const [otherParty, setOtherParty] = useState<any>(null);
+  const [conversation, setConversation] = useState<any>(null);
+  const [otherParty, setOtherParty] = useState<{ name: string }>({ name: "User" });
+  const [otherUserId, setOtherUserId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const [queueCount, setQueueCount] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const otherUserId = consultation
-    ? (consultation.customer_id === user?.id ? consultation.artist_id : consultation.customer_id)
-    : null;
   const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(otherUserId);
-
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -53,178 +48,153 @@ const ConsultationChat = () => {
   }, []);
 
   useEffect(() => {
-    if (!user || !consultationId) return;
+    if (!user || !conversationId) return;
+    let cancelled = false;
     const fetchData = async () => {
-      const { data: c } = await supabase
-        .from("consultations").select("*").eq("id", consultationId).maybeSingle();
-      if (!c) { navigate("/dashboard"); return; }
-      setConsultation(c);
+      setLoading(true);
+      const { data: row, error: conversationError } = await supabase
+        .from("conversations")
+        .select("id, customer_id, artist_id, design_request_id, created_at, design_requests(brief)")
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (conversationError || !row) {
+        toast.error("Conversation not found or access denied");
+        navigate("/chats");
+        return;
+      }
+      setConversation(row);
 
-      const otherId = c.customer_id === user.id ? c.artist_id : c.customer_id;
-      const [{ data: artist }, { data: profile }] = await Promise.all([
-        supabase.from("artists").select("name, avatar_url").eq("user_id", otherId).maybeSingle(),
-        supabase.from("profiles").select("display_name, avatar_url").eq("user_id", otherId).maybeSingle(),
-      ]);
-      setOtherParty(artist || profile || { display_name: "User", avatar_url: null });
+      const { data: peerData, error: peerError } = await supabase.rpc("conversation_peer", {
+        p_conversation_id: conversationId,
+      });
+      const peer = Array.isArray(peerData) ? peerData[0] : peerData;
+      if (!peerError && peer) {
+        setOtherUserId(peer.peer_user_id);
+        setOtherParty({ name: peer.peer_name || "User" });
+      }
 
-      const { data: msgs } = await supabase
-        .from("consultation_messages").select("*")
-        .eq("consultation_id", consultationId)
+      const { data: rows, error: messagesError } = await supabase
+        .from("messages")
+        .select("id, conversation_id, sender_id, body, created_at, read_at")
+        .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
-      setMessages((msgs || []).map(m => ({
-        ...m,
-        _status: (m.sender_id === user.id ? (m.read_at ? "read" : "sent") : "sent") as DeliveryStatus,
+      if (cancelled) return;
+      if (messagesError) toast.error("Could not load messages");
+      setMessages((rows ?? []).map(message => ({
+        ...message,
+        _status: message.sender_id === user.id ? (message.read_at ? "read" : "sent") : "sent",
       })));
       setLoading(false);
-
-      if (c.status === "pending") {
-        await supabase.from("consultations").update({ status: "active" }).eq("id", consultationId);
-      }
     };
-    fetchData();
-  }, [user, consultationId, navigate]);
+    void fetchData();
+    return () => { cancelled = true; };
+  }, [user, conversationId, navigate]);
 
-  // Subscribe to local offline queue for this consultation
   useEffect(() => {
-    if (!consultationId || !user) return;
-    const unsub = subscribeQueue((q: QueuedMessage[]) => {
-      const mine = q.filter(m => m.consultationId === consultationId);
+    if (!conversationId || !user) return;
+    const unsub = subscribeQueue((queue: QueuedMessage[]) => {
+      const mine = queue.filter(message => message.conversationId === conversationId);
       setQueueCount(mine.length);
       setMessages(prev => {
-        const withoutQueued = prev.filter(m => m._status !== "queued");
-        const queuedMsgs: Message[] = mine.map(qm => ({
-          id: qm.tempId,
-          _tempId: qm.tempId,
-          sender_id: qm.senderId,
-          message: qm.message,
-          image_url: null,
-          created_at: new Date(qm.createdAt).toISOString(),
+        const withoutQueued = prev.filter(message => message._status !== "queued");
+        const queuedMessages: Message[] = mine.map(message => ({
+          id: message.tempId,
+          _tempId: message.tempId,
+          sender_id: message.senderId,
+          body: message.message,
+          created_at: new Date(message.createdAt).toISOString(),
           _status: "queued",
         }));
-        return [...withoutQueued, ...queuedMsgs].sort(
-          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        return [...withoutQueued, ...queuedMessages].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         );
       });
     });
 
-    const onSent = (e: any) => {
-      const { tempId, message } = e.detail;
+    const onSent = (event: Event) => {
+      const detail = (event as CustomEvent<{ tempId: string; message: Message }>).detail;
+      if (!detail) return;
       setMessages(prev => {
-        const filtered = prev.filter(m => m._tempId !== tempId);
-        if (filtered.some(m => m.id === message.id)) return filtered;
-        return [...filtered, { ...message, _status: "sent" }].sort(
-          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        const filtered = prev.filter(message => message._tempId !== detail.tempId);
+        if (filtered.some(message => message.id === detail.message.id)) return filtered;
+        return [...filtered, { ...detail.message, _status: "sent" }].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         );
       });
-      // fire push notification (best effort)
-      supabase.functions.invoke("notify-new-message", {
-        body: { consultationId, senderId: user.id, preview: message.message },
-      }).catch(() => {});
+      void supabase.functions.invoke("notify-new-message", {
+        body: { conversationId, preview: detail.message.body || "" },
+      });
     };
     window.addEventListener("queue:sent", onSent);
     return () => { unsub(); window.removeEventListener("queue:sent", onSent); };
-  }, [consultationId, user]);
+  }, [conversationId, user]);
 
-  // Realtime: incoming messages + read receipt updates
   useEffect(() => {
-    if (!consultationId || !user) return;
+    if (!conversationId || !user) return;
     const channel = supabase
-      .channel(`chat-${consultationId}`)
+      .channel(`conversation-${conversationId}`)
       .on("postgres_changes", {
-        event: "INSERT", schema: "public", table: "consultation_messages",
-        filter: `consultation_id=eq.${consultationId}`,
-      }, (payload) => {
+        event: "INSERT", schema: "public", table: "messages",
+        filter: `conversation_id=eq.${conversationId}`,
+      }, payload => {
         const incoming = payload.new as Message;
-        setMessages(prev => {
-          if (prev.some(m => m.id === incoming.id)) return prev;
-          return [...prev, { ...incoming, _status: "sent" }];
-        });
-        // mark read if from other party and tab visible
-        if (incoming.sender_id !== user.id && document.visibilityState === "visible") {
-          supabase.from("consultation_messages")
-            .update({ read_at: new Date().toISOString() })
-            .eq("id", incoming.id).then(() => {});
-        }
+        setMessages(prev => prev.some(message => message.id === incoming.id)
+          ? prev
+          : [...prev, { ...incoming, _status: "sent" }]);
       })
       .on("postgres_changes", {
-        event: "UPDATE", schema: "public", table: "consultation_messages",
-        filter: `consultation_id=eq.${consultationId}`,
-      }, (payload) => {
+        event: "UPDATE", schema: "public", table: "messages",
+        filter: `conversation_id=eq.${conversationId}`,
+      }, payload => {
         const updated = payload.new as Message;
-        setMessages(prev => prev.map(m =>
-          m.id === updated.id
-            ? { ...m, read_at: updated.read_at, _status: m.sender_id === user.id ? (updated.read_at ? "read" : "sent") : m._status }
-            : m
-        ));
+        setMessages(prev => prev.map(message => message.id === updated.id
+          ? { ...message, read_at: updated.read_at, _status: message.sender_id === user.id ? (updated.read_at ? "read" : "sent") : message._status }
+          : message));
       })
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [consultationId, user]);
+    return () => { void supabase.removeChannel(channel); };
+  }, [conversationId, user]);
 
-  // Mark unread incoming messages as read on load / when window focused
   useEffect(() => {
-    if (!user || !consultationId || loading) return;
+    if (!user || !conversationId || loading) return;
     const markRead = async () => {
       if (document.visibilityState !== "visible") return;
-      await supabase.from("consultation_messages")
+      await supabase.from("messages")
         .update({ read_at: new Date().toISOString() })
-        .eq("consultation_id", consultationId)
+        .eq("conversation_id", conversationId)
         .neq("sender_id", user.id)
         .is("read_at", null);
     };
-    markRead();
-    const onVis = () => markRead();
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [user, consultationId, loading, messages.length]);
+    void markRead();
+    const onVisibility = () => { void markRead(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [user, conversationId, loading, messages.length]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
   const handleSend = () => {
-    if (!input.trim() || !user || !consultationId) return;
     const text = input.trim();
+    if (!text || text.length > 4000 || !user || !conversationId || isBlocked) return;
     const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    enqueueMessage({ tempId, consultationId, senderId: user.id, message: text });
+    enqueueMessage({ tempId, conversationId, senderId: user.id, message: text });
     setInput("");
   };
 
-  const retryNow = (tempId: string) => {
+  const cancelQueued = (tempId: string) => {
     removeFromQueue(tempId);
     toast.info("Removed from queue");
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
-    if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
-    const ext = file.name.split(".").pop();
-    const path = `${consultationId}/${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("consultation-media").upload(path, file);
-    if (upErr) { toast.error("Upload failed"); return; }
-    const { data: urlData } = await supabase.storage
-      .from("consultation-media")
-      .createSignedUrl(path, 60 * 60 * 24 * 7);
-    if (!urlData?.signedUrl) { toast.error("Upload failed"); return; }
-    await supabase.from("consultation_messages").insert({
-      consultation_id: consultationId!,
-      sender_id: user.id,
-      image_url: urlData.signedUrl,
-    });
-    supabase.functions.invoke("notify-new-message", {
-      body: { consultationId, senderId: user.id, preview: "📷 Shared an image" },
-    }).catch(() => {});
-  };
-
-  const otherName = otherParty?.name || otherParty?.display_name || "Artist";
-
-  const StatusIcon = ({ s }: { s?: DeliveryStatus }) => {
-    if (s === "queued") return <WifiOff className="w-3 h-3 text-amber-400" />;
-    if (s === "sending") return <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />;
-    if (s === "failed") return <AlertCircle className="w-3 h-3 text-red-400" />;
-    if (s === "read") return <CheckCheck className="w-3 h-3 text-sky-400" />;
-    if (s === "sent") return <CheckCheck className="w-3 h-3 text-muted-foreground" />;
+  const StatusIcon = ({ status }: { status?: DeliveryStatus }) => {
+    if (status === "queued") return <WifiOff className="w-3 h-3 text-amber-400" />;
+    if (status === "sending") return <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />;
+    if (status === "failed") return <AlertCircle className="w-3 h-3 text-red-400" />;
+    if (status === "read") return <CheckCheck className="w-3 h-3 text-sky-400" />;
+    if (status === "sent") return <CheckCheck className="w-3 h-3 text-muted-foreground" />;
     return <Check className="w-3 h-3 text-muted-foreground" />;
   };
 
@@ -233,18 +203,8 @@ const ConsultationChat = () => {
       <div className="min-h-screen bg-background flex flex-col">
         <Navbar />
         <div className="flex-1 pt-20 pb-4 px-4 max-w-3xl mx-auto w-full flex flex-col">
-          <div className="flex items-center gap-3 mb-4 pt-2">
-            <Skeleton className="w-5 h-5" />
-            <Skeleton className="w-9 h-9 rounded-full" />
-            <div className="flex-1 space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-40" /></div>
-          </div>
-          <div className="flex-1 space-y-3">
-            {[60, 40, 70, 50].map((w, i) => (
-              <div key={i} className={`flex ${i % 2 ? "justify-end" : "justify-start"}`}>
-                <Skeleton className="h-12 rounded-lg" style={{ width: `${w}%` }} />
-              </div>
-            ))}
-          </div>
+          <div className="flex items-center gap-3 mb-4 pt-2"><Skeleton className="w-5 h-5" /><Skeleton className="w-9 h-9 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-40" /></div></div>
+          <div className="flex-1 space-y-3">{[60, 40, 70, 50].map((width, index) => <div key={index} className={`flex ${index % 2 ? "justify-end" : "justify-start"}`}><Skeleton className="h-12 rounded-lg" style={{ width: `${width}%` }} /></div>)}</div>
         </div>
       </div>
     );
@@ -255,96 +215,41 @@ const ConsultationChat = () => {
       <Navbar />
       <div className="flex-1 pt-20 pb-4 px-4 max-w-3xl mx-auto w-full flex flex-col">
         <div className="flex items-center gap-3 mb-4 pt-2">
-          <button onClick={() => navigate(-1)} className="text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <img src={otherParty?.avatar_url || "https://via.placeholder.com/40"} alt={otherName} className="w-9 h-9 rounded-full object-cover border border-gold/30" />
-          <div className="flex-1">
-            <p className="text-foreground text-sm font-medium">{otherName}</p>
-            <p className="text-muted-foreground text-xs">Design Consultation</p>
-          </div>
-          <button
-            onClick={() => setReportOpen(true)}
-            title="Report this conversation"
-            className="text-muted-foreground hover:text-destructive p-1.5"
-          >
-            <Flag className="w-4 h-4" />
-          </button>
-          <button
-            onClick={toggleBlock}
-            disabled={blockLoading}
-            title={isBlocked ? "Unblock user" : "Block user"}
-            className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}
-          >
-            <Ban className="w-4 h-4" />
-          </button>
-          {!online && (
-            <div className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md">
-              <WifiOff className="w-3 h-3" /> Offline
-            </div>
-          )}
-          {online && queueCount > 0 && (
-            <div className="text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md">
-              Sending {queueCount}…
-            </div>
-          )}
+          <button onClick={() => navigate(-1)} className="text-muted-foreground hover:text-foreground"><ArrowLeft className="w-5 h-5" /></button>
+          <div className="w-9 h-9 rounded-full bg-gold/10 flex items-center justify-center text-gold font-semibold">{otherParty.name.slice(0, 1).toUpperCase()}</div>
+          <div className="flex-1"><p className="text-foreground text-sm font-medium">{otherParty.name}</p><p className="text-muted-foreground text-xs">Design conversation</p></div>
+          <button onClick={() => setReportOpen(true)} title="Report this conversation" className="text-muted-foreground hover:text-destructive p-1.5"><Flag className="w-4 h-4" /></button>
+          <button onClick={() => void toggleBlock()} disabled={blockLoading} title={isBlocked ? "Unblock user" : "Block user"} className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}><Ban className="w-4 h-4" /></button>
+          {!online && <div className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md"><WifiOff className="w-3 h-3" /> Offline</div>}
+          {online && queueCount > 0 && <div className="text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md">Sending {queueCount}…</div>}
         </div>
 
-        <ReportDialog
-          open={reportOpen}
-          onOpenChange={setReportOpen}
-          contentType="message"
-          contentId={consultationId!}
-          label="conversation"
-        />
+        <ReportDialog open={reportOpen} onOpenChange={setReportOpen} contentType="message" contentId={conversationId!} label="conversation" />
 
-        {isBlocked && (
-          <div className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
-            You have blocked this user. Unblock to send messages again.
-          </div>
-        )}
+        {isBlocked && <div className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">You have blocked this user. Unblock to send messages again.</div>}
 
-
-        {consultation?.design_description && (
+        {conversation?.design_requests?.brief && (
           <div className="bg-gold/5 border border-gold/20 rounded-lg p-3 mb-4">
             <p className="text-xs text-gold font-medium mb-1">Design Brief</p>
-            <p className="text-sm text-foreground">{consultation.design_description}</p>
-            {consultation.reference_images?.length > 0 && (
-              <div className="flex gap-2 mt-2">
-                {consultation.reference_images.map((img: string, i: number) => (
-                  <img key={i} src={img} alt="ref" className="w-16 h-16 rounded object-cover border border-border" />
-                ))}
-              </div>
-            )}
+            <p className="text-sm text-foreground">{conversation.design_requests.brief}</p>
           </div>
         )}
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto space-y-3 mb-4">
-          {messages.map(msg => {
-            const mine = msg.sender_id === user?.id;
+          {messages.map(message => {
+            const mine = message.sender_id === user?.id;
             return (
-              <div key={msg.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <button
-                  onClick={() => msg._status === "queued" && msg._tempId && retryNow(msg._tempId)}
-                  className={`max-w-[75%] text-left rounded-lg px-4 py-2.5 text-sm transition-opacity ${
-                    mine ? "bg-gold/20 text-foreground border border-gold/20" : "bg-card text-foreground border border-border"
-                  } ${msg._status === "queued" || msg._status === "sending" ? "opacity-70" : ""} ${
-                    msg._status === "failed" ? "border-red-400/40 cursor-pointer" : ""
-                  }`}
+                  onClick={() => message._status === "queued" && message._tempId && cancelQueued(message._tempId)}
+                  className={`max-w-[75%] text-left rounded-lg px-4 py-2.5 text-sm transition-opacity ${mine ? "bg-gold/20 text-foreground border border-gold/20" : "bg-card text-foreground border border-border"} ${message._status === "queued" || message._status === "sending" ? "opacity-70" : ""} ${message._status === "failed" ? "border-red-400/40 cursor-pointer" : ""}`}
                 >
-                  {msg.image_url && (
-                    <img src={msg.image_url} alt="shared" className="rounded-md max-w-full mb-2 max-h-48 object-cover" />
-                  )}
-                  {msg.message && <p className="whitespace-pre-wrap">{msg.message}</p>}
+                  {message.body && <p className="whitespace-pre-wrap break-words">{message.body}</p>}
                   <div className="flex items-center justify-end gap-1 mt-1">
-                    <p className="text-[10px] text-muted-foreground">
-                      {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </p>
-                    {mine && <StatusIcon s={msg._status} />}
+                    <p className="text-[10px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                    {mine && <StatusIcon status={message._status} />}
                   </div>
-                  {msg._status === "queued" && (
-                    <p className="text-[10px] text-amber-400 mt-1">Will send when reconnected — tap to cancel</p>
-                  )}
+                  {message._status === "queued" && <p className="text-[10px] text-amber-400 mt-1">Will send when reconnected — tap to cancel</p>}
                 </button>
               </div>
             );
@@ -352,20 +257,17 @@ const ConsultationChat = () => {
         </div>
 
         <div className="flex gap-2">
-          <label className="h-12 w-12 flex items-center justify-center rounded-lg bg-card border border-border cursor-pointer hover:border-gold/30 transition-colors flex-shrink-0">
-            <ImagePlus className="w-5 h-5 text-muted-foreground" />
-            <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-          </label>
           <input
             type="text"
             value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && !isBlocked && handleSend()}
+            maxLength={4000}
+            onChange={event => setInput(event.target.value)}
+            onKeyDown={event => event.key === "Enter" && !isBlocked && handleSend()}
             disabled={isBlocked}
             placeholder={isBlocked ? "Unblock this user to send messages" : online ? "Type your message..." : "Offline — messages will queue"}
             className="flex-1 h-12 px-4 rounded-lg bg-card border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground disabled:opacity-60"
           />
-          <Button variant="gold" size="icon" className="h-12 w-12" onClick={handleSend} disabled={isBlocked}>
+          <Button variant="gold" size="icon" className="h-12 w-12" onClick={handleSend} disabled={isBlocked || !input.trim()}>
             <Send className="w-5 h-5" />
           </Button>
         </div>
