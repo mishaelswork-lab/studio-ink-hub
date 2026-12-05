@@ -74,7 +74,7 @@ const AdminPanel = () => {
     if (!serverAdmin) return;
     const [artistsRes, bookingsRes, reelsRes, paymentsRes, flaggedRes, auditRes, fReqRes, fArtRes, reportsRes, changeRes, ugcRes] = await Promise.all([
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
-      supabase.from("bookings").select("*").order("created_at", { ascending: false }),
+      supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description), artists(name)").order("created_at", { ascending: false }),
       supabase.from("reels").select("*").order("created_at", { ascending: false }),
       supabase.from("payments").select("*").eq("status", "completed"),
       supabase.from("reels").select("*, artists(name)").in("moderation_status", ["flagged", "pending"]).order("created_at", { ascending: false }),
@@ -118,7 +118,7 @@ const AdminPanel = () => {
     );
   }
 
-  const totalRevenue = dbPayments.reduce((sum, p) => sum + p.amount, 0);
+  const totalRevenue = dbPayments.reduce((sum, p) => sum + (p.amount_minor || 0), 0) / 100;
   const pendingCount = dbBookings.filter(b => b.status === "pending").length;
   const artistApplications = dbArtists.filter(a => a.status === "pending" || a.status === "suspended");
 
@@ -339,16 +339,16 @@ const AdminPanel = () => {
                 {dbBookings.slice(0, 4).map(b => (
                   <div key={b.id} className="flex items-center justify-between py-3 border-b border-border last:border-0">
                     <div>
-                      <p className="text-foreground text-sm">{b.customer_name}</p>
-                      <p className="text-muted-foreground text-xs">{b.date} · {b.time}</p>
+                      <p className="text-foreground text-sm">{b.profiles?.display_name || "Customer"}</p>
+                      <p className="text-muted-foreground text-xs">{new Date(b.starts_at).toLocaleString("en-IN")}</p>
                     </div>
                     <span className={`text-xs px-2 py-1 rounded-full ${b.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : b.status === "pending" ? "bg-gold/10 text-gold" : b.status === "completed" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{b.status}</span>
                   </div>
                 ))}
               </div>
               <div className="bg-card rounded-lg border border-border p-6">
-                <h3 className="text-foreground font-medium mb-4">Top Artists</h3>
-                {dbArtists.sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 4).map(a => (
+                <h3 className="text-foreground font-medium mb-4">Artists to Watch</h3>
+                {dbArtists.slice().sort((a, b) => Number(b.available) - Number(a.available) || (b.experience_years || 0) - (a.experience_years || 0)).slice(0, 4).map(a => (
                   <div key={a.id} className="flex items-center gap-3 py-3 border-b border-border last:border-0">
                     <img src={a.avatar_url || "https://via.placeholder.com/40"} alt={a.name} className="w-8 h-8 rounded-full object-cover border border-gold/20" />
                     <div className="flex-1">
@@ -356,8 +356,7 @@ const AdminPanel = () => {
                       <p className="text-muted-foreground text-xs">{a.specialty}</p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 fill-gold text-gold" />
-                      <span className="text-foreground text-sm">{a.rating}</span>
+                      <span className="text-foreground text-sm">{a.experience_years || 0} yrs</span>
                     </div>
                   </div>
                 ))}
@@ -383,7 +382,7 @@ const AdminPanel = () => {
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Studio</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Specialty</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Rate</th>
-                      <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Rating</th>
+                      <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Experience</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Status</th>
                     </tr>
                   </thead>
@@ -399,7 +398,7 @@ const AdminPanel = () => {
                         <td className="p-4 text-muted-foreground text-sm">{a.studio_name || "—"}</td>
                         <td className="p-4 text-gold text-sm">{a.specialty || "—"}</td>
                         <td className="p-4 text-foreground text-sm">₹{a.hourly_rate}/hr</td>
-                        <td className="p-4"><div className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" /><span className="text-foreground text-sm">{a.rating}</span></div></td>
+                        <td className="p-4 text-foreground text-sm">{a.experience_years || 0} yrs</td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${a.available ? "bg-emerald-500/10 text-emerald-400" : "bg-destructive/10 text-destructive"}`}>{a.available ? "Active" : "Inactive"}</span></td>
                       </tr>
                     ))}
@@ -433,7 +432,7 @@ const AdminPanel = () => {
                       <tr key={b.id} className="border-b border-border last:border-0 hover:bg-secondary/30 transition-colors">
                         <td className="p-4 text-foreground text-sm">{b.customer_name}</td>
                         <td className="p-4 text-muted-foreground text-sm">{b.date} · {b.time}</td>
-                        <td className="p-4 text-gold text-sm">{b.style}</td>
+                        <td className="p-4 text-gold text-sm">{b.design_requests?.brief || "—"}</td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.cover_charge_paid ? "bg-emerald-500/10 text-emerald-400" : "bg-destructive/10 text-destructive"}`}>{b.cover_charge_paid ? "Paid" : "Unpaid"}</span></td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : b.status === "pending" ? "bg-gold/10 text-gold" : b.status === "completed" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{b.status}</span></td>
                       </tr>
