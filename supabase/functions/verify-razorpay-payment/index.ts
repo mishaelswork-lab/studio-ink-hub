@@ -61,8 +61,10 @@ Deno.serve(async (req) => {
     if (payment.order_id !== razorpay_order_id) {
       return json({ error: "Payment does not match this order" }, 400);
     }
-    if (payment.status !== "captured" && payment.status !== "authorized") {
-      return json({ error: `Payment not completed (status: ${payment.status})` }, 400);
+    // An authorized payment is not necessarily captured. Do not grant paid
+    // entitlements or mark a booking paid until Razorpay confirms capture.
+    if (payment.status !== "captured") {
+      return json({ error: `Payment not captured (status: ${payment.status})` }, 400);
     }
 
     // 3. Match against the server-recorded pending order.
