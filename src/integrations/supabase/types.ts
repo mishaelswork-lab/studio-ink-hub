@@ -980,6 +980,8 @@ export type Database = {
           instagram_media_id: string | null
           media_type: string | null
           media_url: string
+          moderation_status?: string
+          moderation_status: string
           source_url: string | null
         }
         ComputedFields: never
@@ -1003,6 +1005,7 @@ export type Database = {
           instagram_media_id?: string | null
           media_type?: string | null
           media_url?: string
+          moderation_status?: string
           source_url?: string | null
         }
         Relationships: [
