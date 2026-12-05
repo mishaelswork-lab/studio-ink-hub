@@ -1,75 +1,126 @@
-import { requireUser } from "../_shared/guard.ts";
-// Notify the other party of a new consultation message via web push
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import * as webpush from "https://esm.sh/web-push@3.6.7";
+import { adminClient, guardCors, requireUser } from "../_shared/guard.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...guardCors, "Content-Type": "application/json" },
+  });
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  const _g = await requireUser(req);
-  if (_g.response) return _g.response;
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: guardCors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const auth = await requireUser(req);
+  if (auth.response) return auth.response;
+  const senderId = auth.user!.id;
+
+  let body: Record<string, unknown>;
   try {
-    const { consultationId, preview } = await req.json();
-    const senderId = _g.user.id;
-    if (!consultationId) {
-      return new Response(JSON.stringify({ error: "missing params" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid request body" }, 400);
     }
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: c } = await supabase.from("consultations")
-      .select("customer_id, artist_id").eq("id", consultationId).maybeSingle();
-    // Only a participant may trigger a notification for this thread.
-    if (c && c.customer_id !== senderId && c.artist_id !== senderId) {
-      return new Response(JSON.stringify({ error: "forbidden" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
 
-    if (!c) return new Response(JSON.stringify({ ok: true, skipped: "no-consultation" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-    const recipientId = c.customer_id === senderId ? c.artist_id : c.customer_id;
-    if (!recipientId) return new Response(JSON.stringify({ ok: true }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
+  const preview = typeof body.preview === "string"
+    ? body.preview.replace(/[\u0000-\u001f]/g, " ").slice(0, 140)
+    : "You have a new reply";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversationId)) {
+    return json({ error: "Invalid conversation" }, 400);
+  }
 
-    webpush.setVapidDetails(
-      Deno.env.get("VAPID_SUBJECT") || "mailto:hello@tart.app",
-      Deno.env.get("VAPID_PUBLIC_KEY")!,
-      Deno.env.get("VAPID_PRIVATE_KEY")!,
-    );
-    const { data: subs } = await supabase.from("push_subscriptions").select("*").eq("user_id", recipientId);
-    let sent = 0;
-    const payload = JSON.stringify({
-      title: "New message on Tart",
-      body: (preview || "You have a new reply").slice(0, 140),
-      url: `/chats/${consultationId}`,
-      tag: `chat-${consultationId}`,
-    });
-    for (const s of subs || []) {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          payload,
-        );
-        sent++;
-      } catch (err: any) {
-        if (err?.statusCode === 410 || err?.statusCode === 404) {
-          await supabase.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
-        }
+  const admin = adminClient();
+  const { data: conversation, error: conversationError } = await admin
+    .from("conversations")
+    .select("id,customer_id,artists(user_id)")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (conversationError) return json({ error: "Could not load conversation" }, 500);
+  if (!conversation) return json({ ok: true, skipped: "conversation-not-found" });
+
+  const artistRelation = conversation.artists;
+  const artistUserId = Array.isArray(artistRelation)
+    ? artistRelation[0]?.user_id
+    : artistRelation?.user_id;
+  const customerId = conversation.customer_id;
+  if (!customerId || !artistUserId || (senderId !== customerId && senderId !== artistUserId)) {
+    return json({ error: "Not a conversation participant" }, 403);
+  }
+
+  const recipientId = senderId === customerId ? artistUserId : customerId;
+
+  // A notification can only be sent for a message actually created by this user recently.
+  const recentSince = new Date(Date.now() - 90_000).toISOString();
+  const { data: recentMessage, error: messageError } = await admin
+    .from("messages")
+    .select("id")
+    .eq("conversation_id", conversationId)
+    .eq("sender_id", senderId)
+    .gt("created_at", recentSince)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (messageError) return json({ error: "Could not verify message" }, 500);
+  if (!recentMessage) return json({ error: "No recent message from this sender" }, 403);
+
+  // Respect either party's block before notifying the other user.
+  const [blockedBySender, blockedByRecipient] = await Promise.all([
+    admin.from("user_blocks").select("blocker_id").eq("blocker_id", senderId).eq("blocked_id", recipientId).limit(1),
+    admin.from("user_blocks").select("blocker_id").eq("blocker_id", recipientId).eq("blocked_id", senderId).limit(1),
+  ]);
+  if (blockedBySender.error || blockedByRecipient.error) {
+    return json({ error: "Could not verify messaging permissions" }, 500);
+  }
+  if (blockedBySender.data?.length || blockedByRecipient.data?.length) {
+    return json({ ok: true, skipped: "blocked" });
+  }
+
+  const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
+  const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");
+  if (!vapidPublic || !vapidPrivate) return json({ ok: true, skipped: "push-not-configured" });
+
+  const { data: subscriptions, error: subscriptionsError } = await admin
+    .from("push_subscriptions")
+    .select("endpoint,p256dh,auth")
+    .eq("user_id", recipientId);
+  if (subscriptionsError) return json({ error: "Could not load push subscriptions" }, 500);
+  if (!subscriptions?.length) return json({ ok: true, sent: 0 });
+
+  const { default: webpush } = await import("https://esm.sh/web-push@3.6.7");
+  webpush.setVapidDetails(
+    Deno.env.get("VAPID_SUBJECT") || "mailto:hello@tart.app",
+    vapidPublic,
+    vapidPrivate,
+  );
+
+  const payload = JSON.stringify({
+    title: "New message on Tart",
+    body: preview,
+    url: `/consultation/${conversationId}`,
+    tag: `conversation-${conversationId}`,
+  });
+
+  let sent = 0;
+  for (const subscription of subscriptions) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
+        payload,
+      );
+      sent += 1;
+    } catch (error) {
+      const statusCode = typeof error === "object" && error !== null && "statusCode" in error
+        ? Number((error as { statusCode?: unknown }).statusCode)
+        : 0;
+      if (statusCode === 410 || statusCode === 404) {
+        await admin.from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
       }
     }
-    return new Response(JSON.stringify({ ok: true, sent }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
   }
+
+  return json({ ok: true, sent });
 });
