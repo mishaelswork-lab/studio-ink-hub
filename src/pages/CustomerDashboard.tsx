@@ -27,7 +27,6 @@ type ConversationView = {
   id: string;
   artist_id: string;
   created_at: string;
-  last_message_at: string | null;
   artists: { name: string; studio_name: string | null } | null;
 };
 
@@ -55,7 +54,7 @@ const CustomerDashboard = () => {
           .order("created_at", { ascending: false }),
         supabase
           .from("conversations")
-          .select("id, artist_id, created_at, last_message_at, artists(name, studio_name)")
+          .select("id, artist_id, created_at, artists(name, studio_name)")
           .eq("customer_id", user.id)
           .order("last_message_at", { ascending: false })
           .limit(5),
@@ -216,7 +215,7 @@ const CustomerDashboard = () => {
                 <Link key={conversation.id} to="/chats" className="bg-card rounded-lg border border-border p-4 flex items-center justify-between hover:border-gold/30 transition-colors">
                   <div>
                     <p className="text-foreground text-sm font-medium">{conversation.artists?.name || "Artist conversation"}</p>
-                    <p className="text-muted-foreground text-xs mt-0.5">{new Date(conversation.last_message_at || conversation.created_at).toLocaleDateString()}</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">{new Date(conversation.created_at).toLocaleDateString()}</p>
                   </div>
                   <span className="text-gold text-xs">Open chats</span>
                 </Link>
