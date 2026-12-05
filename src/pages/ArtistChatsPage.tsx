@@ -11,7 +11,7 @@ import type { Database } from "@/integrations/supabase/types";
 
 type DesignRequestRow = Database["public"]["Tables"]["design_requests"]["Row"];
 type ConversationRow = Database["public"]["Tables"]["conversations"]["Row"];
-type ArtistChat = ConversationRow & { design_requests: Pick<DesignRequestRow, "brief"> | null; peer_name: string };
+type ArtistChat = Pick<ConversationRow, "id" | "artist_id" | "design_request_id" | "created_at"> & { design_requests: Pick<DesignRequestRow, "brief">; peer_name: string };
 
 const PAGE = 15;
 
