@@ -4,7 +4,6 @@ import listArtists from "./tools/list-artists";
 import getArtist from "./tools/get-artist";
 import listMyBookings from "./tools/list-my-bookings";
 import createBooking from "./tools/create-booking";
-import cancelBooking from "./tools/cancel-booking";
 import listMyBookingNotifications from "./tools/list-my-booking-notifications";
 import markBookingNotificationRead from "./tools/mark-booking-notification-read";
 import listMyConsultations from "./tools/list-my-consultations";
