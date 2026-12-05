@@ -1,86 +1,53 @@
 # ArtSpace Connect
 
-Build a tattoo artist booking platform called "ArtSpace" with THREE interfaces:
+**Where art of tattoos gets a start.**
 
-CUSTOMER APP:
+ArtSpace Connect helps customers discover tattoo and piercing artists, explore portfolios, request consultations, and book appointments. Artists manage their profiles, portfolios, availability, and bookings. Admins review artists and moderate platform content.
 
-- Phone OTP login
+## Technology
 
-- Browse studios by location
+- Vite, React, TypeScript
+- Tailwind CSS and shadcn/ui
+- Supabase Auth, PostgreSQL, Row Level Security, Storage and Edge Functions
+- Razorpay payments, with order creation and payment verification performed server-side
+- Private Supabase Storage buckets for artist portfolio media
+- AI consultation through server-side integrations
 
-- View artist portfolios  
+## Current platform pricing
 
-- Book appointments (₹49 base cover charge; 10% member discount may apply)
+- Booking cover charge: ₹49 base (10% member discount may apply)
+- Membership: ₹399, lifetime access
+- Featured artist boost: ₹499 for 30 days
 
-- Pay via Razorpay
+Prices are configured and verified server-side. Do not trust client-supplied payment amounts.
 
-- AI tattoo style consultant
+## Security notes
 
-ARTIST DASHBOARD:
+- Admin access is granted through the Supabase role system. There are no default admin usernames or passwords.
+- Never commit .env, access tokens, service-role keys, Razorpay secrets, or other credentials.
+- Artist portfolios and reels use private storage. Public media delivery must use approved, signed-media server endpoints.
+- Do not apply migrations without checking them against the live Tartspace schema and migration history.
 
-- Login with username/password
+## Supabase project
 
-- View/accept/reject bookings
+The ArtSpace backend is the Tartspace Supabase project:
 
-- Upload portfolio images
+ufvabnxcpxhusbdgunmb
 
-- Set availability
+Use the project URL and publishable/anon key from that project's Supabase settings. Never substitute another Supabase project.
 
-- Track earnings
+## Local development
 
-ADMIN PANEL:
+1. Install Node.js 22 or the version configured in CI.
+2. Copy .env.example to .env.local.
+3. Fill in the Tartspace project URL and publishable key locally. Do not commit .env.local.
+4. Install dependencies and start the dev server:
 
-- Login: admin/admin123
-
-- Add/manage artists
-
-- View all bookings
-
-- Analytics dashboard
-
-DESIGN:
-
-- Dark theme: bg #09090c, gold #c9a96e
-
-- Fonts: Cinzel (headings), DM Sans (body)
-
-- Premium, elegant feel
-
-TECH:
-
-- Next.js + React + TypeScript + Tailwind
-
-- PostgreSQL database
-
-- Razorpay payments
-
-- AWS S3 for images
-
-- Google Gemini for AI (free)
-
-- Firebase Auth for OTP
-
-Include sample data: 5 studios in Bengaluru, 6 artists with different specialties.
-
-Make it fully responsive and production-ready.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/14974305-742c-46c1-884a-ecc456ee5259).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+~~~sh
+npm ci
 npm run dev
-```
+~~~
+
+Run the repository's lint, test, and build scripts before opening a pull request.
+
+This project is developed with [Lovable](https://lovable.dev). Changes are tracked in GitHub and reviewed through pull requests before merge or deployment.
