@@ -65,19 +65,21 @@ const StartConsultation = () => {
     const artistUserId = artist?.user_id;
     if (!artistUserId) { toast.error("Artist not found"); setSubmitting(false); return; }
 
-    const { data, error } = await supabase.from("consultations").insert({
-      customer_id: user.id,
-      artist_id: artistUserId,
-      design_description: description.trim(),
-      reference_images: [],
-    }).select().single();
+    const { data: consultationId, error } = await supabase.rpc("create_artist_consultation", {
+      p_artist_user_id: artistUserId,
+      p_description: description.trim(),
+    });
 
-    if (error) { toast.error("Failed to start consultation"); setSubmitting(false); return; }
+    if (error || !consultationId) {
+      toast.error(error?.message || "Failed to start consultation");
+      setSubmitting(false);
+      return;
+    }
 
     let uploadedCount = 0;
     for (const item of referenceFiles) {
       const extension = item.file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = data.id + "/" + crypto.randomUUID() + "." + extension;
+      const path = consultationId + "/" + crypto.randomUUID() + "." + extension;
       const { error: uploadError } = await supabase.storage.from("consultation-media").upload(path, item.file, {
         contentType: item.file.type,
         upsert: false,
@@ -87,7 +89,7 @@ const StartConsultation = () => {
         continue;
       }
       const { error: messageError } = await supabase.from("consultation_messages").insert({
-        consultation_id: data.id,
+        consultation_id: consultationId,
         sender_id: user.id,
         image_url: path,
       });
@@ -100,7 +102,7 @@ const StartConsultation = () => {
 
     await incrementChatCount();
     toast.success(uploadedCount === referenceFiles.length ? "Consultation started!" : "Consultation started; some reference images need to be resent.");
-    navigate("/consultation/" + data.id);
+    navigate("/consultation/" + consultationId);
   };
 
   if (!artist) {
