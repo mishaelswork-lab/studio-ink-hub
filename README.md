@@ -10,7 +10,7 @@ CUSTOMER APP:
 
 - View artist portfolios  
 
-- Book appointments (₹500 cover charge)
+- Book appointments (₹49 base cover charge; 10% member discount may apply)
 
 - Pay via Razorpay
 
