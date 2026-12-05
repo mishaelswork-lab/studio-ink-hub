@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
     const { data: inactiveProfiles, error } = await supabase
       .from("profiles")
-      .select("user_id, display_name, last_active_at")
+      .select("id, display_name, last_active_at")
       .lt("last_active_at", threeDaysAgo);
 
     if (error) throw error;
@@ -32,11 +32,11 @@ Deno.serve(async (req) => {
       const { count } = await supabase
         .from("bookings")
         .select("id", { count: "exact", head: true })
-        .eq("customer_id", profile.user_id);
+        .eq("customer_id", profile.id);
 
       if ((count || 0) > 0) {
         results.push({
-          user_id: profile.user_id,
+          user_id: profile.id,
           name: profile.display_name,
           last_active: profile.last_active_at,
           message: `Hey ${profile.display_name || "there"}! Your favourite artists have new availability. Come check out what's new on Tart!`,
