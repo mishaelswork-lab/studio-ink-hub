@@ -4,19 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicArtists, artistStudios } from "@/hooks/usePublicArtists";
 import { Navbar } from "@/components/layout/Navbar";
 import { supabase } from "@/integrations/supabase/client";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const StudiosPage = () => {
   const { data: artists = [] } = usePublicArtists();
   const studios = artistStudios(artists);
   const { data: featured = [] } = useQuery({
     queryKey: ["featured_artists_studios", artists.map(a => a.id)],
-    staleTime: 5 * 60 * 1000,
+    staleTime: 10_000,
     gcTime: 30 * 60 * 1000,
     queryFn: async () => {
       const { data } = await supabase
         .from("featured_artists")
         .select("id,priority,artist_id")
         .eq("active", true)
+        .gt("expires_at", new Date().toISOString())
         .order("priority", { ascending: false })
         .limit(6);
       return (data || []).filter(f => artists.some(a => a.id === f.artist_id));
