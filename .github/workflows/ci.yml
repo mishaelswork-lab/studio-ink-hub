@@ -64,7 +64,7 @@ jobs:
         run: bun run build
 
   npm-lockfile-sync:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/launch-readiness-reconciled-2026-12-05'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'launch-readiness-reconciled-2026-12-05' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
