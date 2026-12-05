@@ -99,19 +99,84 @@ CREATE POLICY consultations_participant_read ON public.consultations
   FOR SELECT TO authenticated
   USING (auth.uid() = customer_id OR auth.uid() = artist_id);
 
+-- Consultation creation is server-authoritative: enforce free-chat limits atomically.
+CREATE OR REPLACE FUNCTION public.create_artist_consultation(
+  p_artist_user_id uuid,
+  p_description text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+  v_customer_id uuid := auth.uid();
+  v_chat_count integer;
+  v_is_member boolean;
+  v_consultation_id uuid;
+BEGIN
+  IF v_customer_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF p_artist_user_id IS NULL OR p_artist_user_id = v_customer_id THEN
+    RAISE EXCEPTION 'Invalid artist';
+  END IF;
+  IF p_description IS NULL OR length(btrim(p_description)) NOT BETWEEN 1 AND 5000 THEN
+    RAISE EXCEPTION 'Design description must be between 1 and 5000 characters';
+  END IF;
+
+  SELECT chat_count INTO v_chat_count
+  FROM public.profiles
+  WHERE user_id = v_customer_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Customer profile not found';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.memberships m
+    WHERE m.user_id = v_customer_id
+      AND m.status = 'active'
+      AND (m.expires_at IS NULL OR m.expires_at >= now())
+  ) INTO v_is_member;
+
+  IF NOT v_is_member AND v_chat_count >= 3 THEN
+    RAISE EXCEPTION 'Free consultation limit reached';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.artists a
+    WHERE a.user_id = p_artist_user_id
+      AND a.status = 'active'
+      AND a.available = true
+  ) THEN
+    RAISE EXCEPTION 'Artist is not available for consultations';
+  END IF;
+
+  IF public.consultation_user_is_blocked(p_artist_user_id) THEN
+    RAISE EXCEPTION 'Messaging is unavailable for this user';
+  END IF;
+
+  INSERT INTO public.consultations (customer_id, artist_id, design_description)
+  VALUES (v_customer_id, p_artist_user_id, btrim(p_description))
+  RETURNING id INTO v_consultation_id;
+
+  IF NOT v_is_member THEN
+    UPDATE public.profiles
+    SET chat_count = chat_count + 1
+    WHERE user_id = v_customer_id;
+  END IF;
+
+  RETURN v_consultation_id;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.create_artist_consultation(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_artist_consultation(uuid, text) TO authenticated;
+
 DROP POLICY IF EXISTS consultations_customer_create ON public.consultations;
-CREATE POLICY consultations_customer_create ON public.consultations
-  FOR INSERT TO authenticated
-  WITH CHECK (
-    auth.uid() = customer_id
-    AND EXISTS (
-      SELECT 1 FROM public.artists a
-      WHERE a.user_id = artist_id
-        AND a.status = 'active'
-        AND a.available = true
-    )
-    AND NOT public.consultation_user_is_blocked(artist_id)
-  );
+-- Inserts are available only through create_artist_consultation(), which applies
+-- the membership quota under a profile-row lock.
 
 DROP POLICY IF EXISTS consultation_messages_participant_read ON public.consultation_messages;
 CREATE POLICY consultation_messages_participant_read ON public.consultation_messages
@@ -160,7 +225,7 @@ CREATE POLICY consultation_messages_recipient_read_receipt ON public.consultatio
     )
   );
 
-GRANT SELECT, INSERT ON public.consultations TO authenticated;
+GRANT SELECT ON public.consultations TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.consultation_messages TO authenticated;
 REVOKE ALL ON public.consultations, public.consultation_messages FROM anon;
 
