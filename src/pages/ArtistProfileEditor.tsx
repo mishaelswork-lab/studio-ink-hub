@@ -88,10 +88,11 @@ const ArtistProfileEditor = () => {
     return () => { cancelled = true; };
   }, [artistProfile]);
 
-  const canPublish = images.length >= MIN_PHOTOS;
+  const approvedCount = useMemo(() => images.filter(image => image.approved).length, [images]);
+  const canPublish = approvedCount >= MIN_PHOTOS;
   const applicationStatus = artistProfile?.status || "pending";
   const isApproved = applicationStatus === "active";
-  const remaining = useMemo(() => Math.max(0, MIN_PHOTOS - images.length), [images.length]);
+  const remaining = useMemo(() => Math.max(0, MIN_PHOTOS - approvedCount), [approvedCount]);
 
   const throttleOk = () => {
     const now = Date.now();
@@ -168,7 +169,7 @@ const ArtistProfileEditor = () => {
     }
     const next = images.filter(image => image.id !== id);
     setImages(next);
-    if (next.length < MIN_PHOTOS) {
+    if (next.filter(image => image.approved).length < MIN_PHOTOS) {
       await supabase.rpc("artist_set_availability", { p_available: false });
       setAvailable(false);
     }
@@ -320,7 +321,7 @@ const ArtistProfileEditor = () => {
           <div className="text-sm">
             {isApproved ? (
               <p className="text-foreground">
-                Approved. You have {images.length} portfolio photos. {available ? "Your profile is live." : "You can now publish it."}
+                Approved. You have {approvedCount} approved portfolio photos. {available ? "Your profile is live." : "You can now publish it."}
               </p>
             ) : applicationStatus === "suspended" ? (
               <div>
@@ -398,7 +399,7 @@ const ArtistProfileEditor = () => {
         <div className="mb-10">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h2 className="font-heading text-xl font-bold text-foreground">Portfolio</h2>
-            <span className="text-xs text-muted-foreground">{images.length}/{MAX_PHOTOS} photos</span>
+            <span className="text-xs text-muted-foreground">{approvedCount} approved · {images.length}/{MAX_PHOTOS} total</span>
           </div>
           <p className="text-muted-foreground text-sm mb-4">
             Only your own tattoo or art work. Every upload is checked automatically, and photos that are not tattoo art are rejected.
