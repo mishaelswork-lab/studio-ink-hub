@@ -110,9 +110,14 @@ const ArtistDashboard = () => {
       setConsultations(consultationsRes.data || []);
       setCerts(certsRes.data || []);
       const { data: mediaData, error: mediaError } = await supabase.functions.invoke("artist-portfolio-media");
-      if (mediaError) throw mediaError;
-      setPortfolioItems(mediaData?.portfolio || []);
-      setAvatarPreview(mediaData?.avatar_url || null);
+      if (mediaError) {
+        toast.error("Private portfolio media service is temporarily unavailable");
+        setPortfolioItems([]);
+        setAvatarPreview(null);
+      } else {
+        setPortfolioItems(mediaData?.portfolio || []);
+        setAvatarPreview(mediaData?.avatar_url || null);
+      }
       const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
       const savedHours: AvailabilityHours = Object.fromEntries(dayNames.map(day => [day, { start: "10:00", end: "18:00", off: true }]));
       for (const row of availabilityRes.data || []) {
