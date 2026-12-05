@@ -22,6 +22,8 @@ type PublicArtist = {
   id: string;
   status: string;
   og_state_rank: number | null;
+  featured: boolean;
+  featured_priority: number | null;
   name: string;
   specialty: string | null;
   studio_name: string | null;
@@ -157,6 +159,7 @@ const ArtistProfile = () => {
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-3xl md:text-4xl font-bold text-foreground">{name}</h1>
                 <ArtistOgBadge rank={artist.og_state_rank} />
+                {artist.featured && <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-gold">Featured</span>}
                 {hasVerifiedCert && <span className="text-xs bg-gold/10 text-gold px-2 py-0.5 rounded-full font-medium">Certified</span>}
               </div>
               <div className="flex gap-1">
