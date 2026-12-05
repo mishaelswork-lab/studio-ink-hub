@@ -33,6 +33,7 @@ const adminTabs = [
 type AdminTab = typeof adminTabs[number]["id"];
 
 type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type PaymentRow = Pick<TableRow<"payments">, "id" | "booking_id" | "customer_id" | "artist_id" | "amount_minor" | "currency" | "payment_type" | "status" | "provider" | "provider_order_id" | "provider_payment_id" | "created_at">;
 type ArtistRow = TableRow<"artists">;
 type BookingWithRelations = TableRow<"bookings"> & {
   artists: Pick<ArtistRow, "name"> | null;
@@ -54,7 +55,7 @@ const AdminPanel = () => {
   const [dbArtists, setDbArtists] = useState<ArtistRow[]>([]);
   const [dbBookings, setDbBookings] = useState<BookingWithRelations[]>([]);
   const [dbReels, setDbReels] = useState<TableRow<"reels">[]>([]);
-  const [dbPayments, setDbPayments] = useState<TableRow<"payments">[]>([]);
+  const [dbPayments, setDbPayments] = useState<PaymentRow[]>([]);
   const [flaggedReels, setFlaggedReels] = useState<ReelWithArtist[]>([]);
   const [contentReports, setContentReports] = useState<ContentReportRow[]>([]);
   const [auditLog, setAuditLog] = useState<AuditLogRow[]>([]);
@@ -90,7 +91,7 @@ const AdminPanel = () => {
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
       supabase.from("bookings").select("*, artists(name)").order("created_at", { ascending: false }),
       supabase.from("reels").select("*").order("created_at", { ascending: false }),
-      supabase.from("payments").select("*").eq("status", "captured"),
+      supabase.from("payments").select("id,booking_id,customer_id,artist_id,amount_minor,currency,payment_type,status,provider,provider_order_id,provider_payment_id,created_at").eq("status", "captured"),
       supabase.from("reels").select("*, artists(name)").in("moderation_status", ["flagged", "pending"]).order("created_at", { ascending: false }),
       supabase.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("featured_artists").select("*, artists(name, avatar_url, specialty)").order("priority", { ascending: false }),
@@ -105,7 +106,7 @@ const AdminPanel = () => {
     setDbArtists((artistsRes.data || []) as ArtistRow[]);
     setDbBookings((bookingsRes.data || []) as BookingWithRelations[]);
     setDbReels((reelsRes.data || []) as TableRow<"reels">[]);
-    setDbPayments((paymentsRes.data || []) as TableRow<"payments">[]);
+    setDbPayments(paymentsRes.data || []);
     setFlaggedReels((flaggedRes.data || []) as ReelWithArtist[]);
     setAuditLog((auditRes.data || []) as AuditLogRow[]);
     setFeaturedArtists((fArtRes.data || []) as FeaturedArtistWithArtist[]);
