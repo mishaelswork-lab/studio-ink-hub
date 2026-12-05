@@ -96,13 +96,12 @@ const ArtistDashboard = () => {
   useEffect(() => {
     if (!artistProfile || !user) return;
     const fetchData = async () => {
-      const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes, portfolioRes, availabilityRes] = await Promise.all([
+      const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes, availabilityRes] = await Promise.all([
         supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "captured"),
         supabase.from("consultations").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
-        supabase.from("portfolio_items").select("id,media_url,approved").eq("artist_id", artistProfile.id).order("created_at", { ascending: true }),
         supabase.from("artist_availability").select("weekday,start_time,end_time,is_active").eq("artist_id", artistProfile.id).order("weekday"),
       ]);
       setBookings(bookingsRes.data || []);
