@@ -30,6 +30,36 @@ BEGIN
   VALUES (NEW.id, 'customer'::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
 
+  -- Preserve the user's explicit signup attestations even when email confirmation
+  -- means the client has no authenticated session immediately after sign-up.
+  IF NEW.raw_user_meta_data ->> 'age_confirmed' = 'true' THEN
+    INSERT INTO public.consent_records (user_id, purpose, granted, policy_version)
+    VALUES (
+      NEW.id,
+      'age_verification',
+      true,
+      COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'consent_policy_version', ''), 'v1')
+    );
+  END IF;
+  IF NEW.raw_user_meta_data ->> 'privacy_consent' = 'true' THEN
+    INSERT INTO public.consent_records (user_id, purpose, granted, policy_version)
+    VALUES (
+      NEW.id,
+      'privacy_policy',
+      true,
+      COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'consent_policy_version', ''), 'v1')
+    );
+  END IF;
+  IF NEW.raw_user_meta_data ->> 'terms_accepted' = 'true' THEN
+    INSERT INTO public.consent_records (user_id, purpose, granted, policy_version)
+    VALUES (
+      NEW.id,
+      'terms_of_service',
+      true,
+      COALESCE(NULLIF(NEW.raw_user_meta_data ->> 'consent_policy_version', ''), 'v1')
+    );
+  END IF;
+
   RETURN NEW;
 END;
 $$;
