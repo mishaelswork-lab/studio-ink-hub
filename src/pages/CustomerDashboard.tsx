@@ -1,7 +1,7 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarDays, Clock, MapPin, Search, Star, Bell, LogOut, Compass, Heart, Gift, MessageSquare, Copy, Check, Crown } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Search, Star, Bell, LogOut, Compass, Heart, MessageSquare, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,9 +16,7 @@ const CustomerDashboard = () => {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<any[]>([]);
   const [artists, setArtists] = useState<any[]>([]);
-  const [consultations, setConsultations] = useState<any[]>([]);
-  const [referralCode, setReferralCode] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [designRequests, setDesignRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [notifiedBookings, setNotifiedBookings] = useState<Set<string>>(new Set());
   const { isMember, chatsRemaining } = useMembership();
@@ -26,23 +24,14 @@ const CustomerDashboard = () => {
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [bookingsRes, artistsRes, consultationsRes, referralRes] = await Promise.all([
+      const [bookingsRes, artistsRes, requestsRes] = await Promise.all([
         supabase.from("bookings").select("*, artists(name, avatar_url, studio_name, specialty), design_requests(brief, placement, size_description)").eq("customer_id", user.id).order("created_at", { ascending: false }),
         supabase.from("artists").select("*").eq("available", true).limit(6),
-        supabase.from("consultations").select("*").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(5),
-        supabase.from("referrals").select("*").eq("referrer_id", user.id).limit(1),
+        supabase.from("design_requests").select("id, brief, status, created_at, placement").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(5),
       ]);
       setBookings(bookingsRes.data || []);
       setArtists(artistsRes.data || []);
-      setConsultations(consultationsRes.data || []);
-
-      if ((referralRes.data || []).length > 0) {
-        setReferralCode(referralRes.data![0].referral_code);
-      } else {
-        const code = `ART${user.id.slice(0, 6).toUpperCase()}`;
-        await supabase.from("referrals").insert({ referrer_id: user.id, referral_code: code });
-        setReferralCode(code);
-      }
+      setDesignRequests(requestsRes.data || []);
       setLoading(false);
     };
     fetchData();
@@ -106,13 +95,6 @@ const CustomerDashboard = () => {
 
   const bookingDateKey = (date: Date) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-
-  const copyReferral = () => {
-    navigator.clipboard.writeText(referralCode);
-    setCopied(true);
-    toast.success("Referral code copied!");
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const activeBookings = bookings.filter(b => b.status === "confirmed" || b.status === "pending");
   const pastBookings = bookings.filter(b => b.status === "completed" || b.status === "cancelled");
@@ -212,40 +194,22 @@ const CustomerDashboard = () => {
           ))}
         </div>
 
-        {/* Referral Card */}
-        <div className="bg-gradient-to-r from-gold/10 to-gold/5 rounded-xl border border-gold/20 p-5 mb-8">
-          <div className="flex items-start gap-3">
-            <Gift className="w-5 h-5 text-gold flex-shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <h3 className="text-foreground font-medium mb-1">Refer & Earn ₹100 Off!</h3>
-              <p className="text-muted-foreground text-sm mb-3">Share your code with friends. They get ₹100 off on their first booking!</p>
-              <div className="flex items-center gap-2">
-                <div className="bg-card rounded-md border border-border px-4 py-2 font-mono text-foreground text-sm tracking-wider">{referralCode}</div>
-                <Button variant="gold" size="sm" onClick={copyReferral} className="gap-1">
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Consultations */}
-        {consultations.length > 0 && (
+        {/* Design requests */}
+        {designRequests.length > 0 && (
           <div className="mb-8">
             <div className="flex items-center gap-2 mb-4">
               <MessageSquare className="w-4 h-4 text-gold" />
-              <h2 className="font-heading text-lg font-semibold text-foreground">Design Consultations</h2>
+              <h2 className="font-heading text-lg font-semibold text-foreground">Design Requests</h2>
             </div>
             <div className="space-y-3">
-              {consultations.map(c => (
-                <Link key={c.id} to={`/consultation/${c.id}`} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between hover:border-gold/30 transition-colors block">
-                  <div>
-                    <p className="text-foreground text-sm font-medium line-clamp-1">{c.design_description || "Design consultation"}</p>
-                    <p className="text-muted-foreground text-xs mt-0.5">{new Date(c.created_at).toLocaleDateString()}</p>
+              {designRequests.map(request => (
+                <div key={request.id} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-foreground text-sm font-medium line-clamp-1">{request.brief || "Design request"}</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">{new Date(request.created_at).toLocaleDateString("en-IN")}{request.placement ? ` · ${request.placement}` : ""}</p>
                   </div>
-                  <span className={`px-2.5 py-1 rounded-full text-xs ${c.status === "active" ? "bg-emerald-500/10 text-emerald-400" : c.status === "pending" ? "bg-gold/10 text-gold" : "bg-primary/10 text-primary"}`}>{c.status}</span>
-                </Link>
+                  <span className="px-2.5 py-1 rounded-full text-xs bg-gold/10 text-gold">{request.status}</span>
+                </div>
               ))}
             </div>
           </div>
