@@ -123,7 +123,7 @@ begin
   returning id into v_booking_id;
   return query select v_booking_id, v_design_request_id, 'held'::text, v_hold_expires_at;
 end;
-$function$
+$function$;
 
 COMMENT ON FUNCTION public.create_booking_hold(uuid, timestamptz, timestamptz, text, text, text, text, text) IS
   'Creates an authenticated, idempotent booking hold only for active, available artists within their published schedule.';
