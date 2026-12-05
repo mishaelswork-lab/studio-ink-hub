@@ -74,5 +74,14 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [ ] F1b. Seed more approved artists + first approved reels (needs real artists from Mishael)
 - [x] F2. Onboarding guide exists (Tart_Artist_Onboarding_Guide.md); ops guide covers customer side
 
-## G. Store readiness (native, optional for web launch)
-- [ ] G1. Capacitor packaging, permissions, screenshots, age ratings (deferred until web launch done)
+## G. Native release (Android + iOS together; web remains supporting infrastructure)
+- [x] G0. Native implementation audited; Capacitor absent and existing platform guards identified
+- [x] G0a. Native implementation plan documented
+- [x] G0b. Reconcile native work against latest Lovable/GitHub main and remove tracked environment config
+- [ ] G1. Add Capacitor core, CLI, Android and iOS packages with synchronized lockfile
+- [ ] G2. Add Capacitor config and native npm scripts; keep app ID provisional pending owner confirmation
+- [ ] G3. Generate Android and iOS projects; validate clean build configuration
+- [ ] G4. Implement native deep links, auth redirects, safe areas, keyboard, lifecycle and permissions
+- [ ] G5. Validate uploads, notifications and Razorpay/Apple IAP policy gates
+- [ ] G6. Physical-device QA on Android and iOS
+- [ ] G7. Store metadata, privacy disclosures, account deletion and submission preparation
