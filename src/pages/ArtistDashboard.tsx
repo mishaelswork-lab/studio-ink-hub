@@ -109,10 +109,10 @@ const ArtistDashboard = () => {
       setPayments(paymentsRes.data || []);
       setConsultations(consultationsRes.data || []);
       setCerts(certsRes.data || []);
-      const portfolio = await Promise.all((portfolioRes.data || []).map(async item => ({
-        id: item.id, path: item.media_url, url: await resolveImage(item.media_url), approved: item.approved === true,
-      })));
-      setPortfolioItems(portfolio);\n      setAvatarPreview(artistProfile.avatar_url ? await resolveImage(artistProfile.avatar_url) : null);
+      const { data: mediaData, error: mediaError } = await supabase.functions.invoke("artist-portfolio-media");
+      if (mediaError) throw mediaError;
+      setPortfolioItems(mediaData?.portfolio || []);
+      setAvatarPreview(mediaData?.avatar_url || null);
       const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
       const savedHours: AvailabilityHours = Object.fromEntries(dayNames.map(day => [day, { start: "10:00", end: "18:00", off: true }]));
       for (const row of availabilityRes.data || []) {
