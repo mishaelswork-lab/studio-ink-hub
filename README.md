@@ -84,3 +84,9 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Dependency lockfiles
+
+- CI installs the application with the frozen `bun.lock` used by the launch build.
+- The launch-branch CI workflow also regenerates `package-lock.json` from `package.json` and verifies it with `npm ci` on same-repository pull requests.
+- Do not hand-edit lockfile dependency trees; update `package.json` and let the corresponding package manager regenerate its lockfile.
