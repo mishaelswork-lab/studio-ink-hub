@@ -1,3 +1,5 @@
+> **ARCHIVED — NOT AUTHORITATIVE FOR TARTSPACE.** This review predates verification against the live ArtSpace Supabase project and references a different/legacy environment and schema. Do not use its project references, table names, storage bucket names, or row counts for ArtSpace. The current source of truth is `docs/design-publication-security.md` and the read-only checks in `scripts/verify-discovery-security.sql` and `scripts/verify-design-publication.sql`.
+
 # Public discovery security review — 2 December 2026
 
 ## Applied migration
