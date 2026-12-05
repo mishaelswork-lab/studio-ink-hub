@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { isPublishedArtist } from "@/lib/artist-publication";
 
 type PublicArtist = {
   id: string;
@@ -18,11 +19,6 @@ type PublicArtist = {
   avatar: string;
   reviewCount: number;
 };
-
-export const isPublishedArtist = (artist: { status: string; available: boolean; portfolio: string[] }) =>
-  artist.status === "active" &&
-  artist.available === true &&
-  new Set(artist.portfolio || []).size >= 2;
 
 export function usePublicArtists() {
   return useQuery({
