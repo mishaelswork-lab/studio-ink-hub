@@ -10,6 +10,8 @@ import { ReviewDialog } from "@/components/ReviewDialog";
 import { MembershipBanner } from "@/components/MembershipBanner";
 import { useMembership } from "@/hooks/useMembership";
 import { toast } from "sonner";
+import { usePublicArtists } from "@/hooks/usePublicArtists";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import type { Database } from "@/integrations/supabase/types";
 
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
@@ -23,7 +25,7 @@ const CustomerDashboard = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
-  const [artists, setArtists] = useState<ArtistRow[]>([]);
+  const { data: publicArtists = [] } = usePublicArtists();
   const [designRequests, setDesignRequests] = useState<DesignRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [notifiedBookings, setNotifiedBookings] = useState<Set<string>>(new Set());
@@ -32,13 +34,11 @@ const CustomerDashboard = () => {
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [bookingsRes, artistsRes, requestsRes] = await Promise.all([
+      const [bookingsRes, requestsRes] = await Promise.all([
         supabase.from("bookings").select("*, artists(name, avatar_url, studio_name, specialty), design_requests(brief, placement, size_description)").eq("customer_id", user.id).order("created_at", { ascending: false }),
-        supabase.from("artists").select("*").eq("available", true).limit(6),
         supabase.from("design_requests").select("id, brief, status, created_at, placement").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(5),
       ]);
       setBookings(bookingsRes.data || []);
-      setArtists(artistsRes.data || []);
       setDesignRequests(requestsRes.data || []);
       setLoading(false);
     };
@@ -230,13 +230,14 @@ const CustomerDashboard = () => {
             <Link to="/studios" className="text-gold text-sm hover:underline">View all</Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {artists.slice(0, 3).map(artist => (
+            {publicArtists.slice(0, 3).map(artist => (
               <Link key={artist.id} to={`/artist/${artist.id}`} className="bg-card rounded-lg border border-border p-4 hover:border-gold/30 transition-all group">
                 <div className="flex items-center gap-3">
-                  <img src={artist.avatar_url || "https://via.placeholder.com/48"} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
+                  <img src={artist.avatar} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
                   <div className="min-w-0">
-                    <p className="text-foreground font-medium truncate">{artist.name}</p>
-                    <p className="text-muted-foreground text-xs truncate">{artist.specialty} · {artist.studio_name}</p>
+                    <div className="flex items-center gap-1.5"><p className="text-foreground font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
+                    {artist.featured && <span className="text-[10px] uppercase tracking-wide text-gold">Featured</span>}
+                    <p className="text-muted-foreground text-xs truncate">{artist.specialty} · {artist.studioName}</p>
                   </div>
                 </div>
                 <div className="flex items-center justify-between mt-3">
