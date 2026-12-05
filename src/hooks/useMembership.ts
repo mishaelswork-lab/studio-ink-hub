@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 
 export const useMembership = () => {
   const { user } = useAuth();
   const [isMember, setIsMember] = useState(false);
-  const [membership, setMembership] = useState<any>(null);
+  const [membership, setMembership] = useState<Database["public"]["Tables"]["memberships"]["Row"] | null>(null);
   const [loading, setLoading] = useState(true);
   const [chatCount, setChatCount] = useState(0);
 
