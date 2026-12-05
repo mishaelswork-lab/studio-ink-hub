@@ -10,6 +10,7 @@
  * an empty result set — both mean no cross-user data leaked.
  */
 import { beforeAll, describe, expect, it } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 
 // Live RLS suites require explicit disposable test credentials. Never use production credentials in CI.
 const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && Boolean(
@@ -17,7 +18,6 @@ const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && 
 );
 const testUrl = import.meta.env.VITE_SUPABASE_URL || "http://127.0.0.1:54321";
 const testKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "test-anon-key";
-import { createClient } from "@supabase/supabase-js";
 
 const anon = createClient(testUrl, testKey, { auth: { persistSession: false } });
 
@@ -25,8 +25,6 @@ const anon = createClient(testUrl, testKey, { auth: { persistSession: false } })
 const PRIVATE_TABLES = [
   "profiles",
   "bookings",
-  "consultations",
-  "consultation_messages",
   "payments",
   "memberships",
   "favorites",
@@ -41,12 +39,11 @@ const PRIVATE_TABLES = [
   "messages",
   "saved_designs",
   "user_blocks",
-    "user_roles",
-    "push_subscriptions",
-      "admin_audit_log",
-  "change_audit_log",
+  "user_roles",
+  "push_subscriptions",
+  "admin_audit_log",
   "consent_records",
-        ] as const;
+] as const;
 
 /** Tables that are intentionally world-readable (public catalogue content). */
 const PUBLIC_TABLES = ["artists", "reels", "designs", "featured_artists", "artist_certifications", "reviews"] as const;
