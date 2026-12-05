@@ -71,5 +71,5 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Could not register portfolio item" }, 500);
   }
 
-  return json({ item: { id: item.id, path: mediaUrl, approved: false } }, 201);
+  return json({ item: { id: item.id, path: mediaUrl, approved: false, moderation_status: "pending" } }, 201);
 });
