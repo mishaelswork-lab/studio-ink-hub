@@ -128,7 +128,7 @@ const ConsultationChat = () => {
       setMessages(prev => {
         const filtered = prev.filter(message => message._tempId !== detail.tempId);
         if (filtered.some(message => message.id === detail.message.id)) return filtered;
-        return [...filtered, { ...detail.message, _status: "sent" }].sort(
+        return [...filtered, { ...detail.message, _status: "sent" as DeliveryStatus }].sort(
           (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         );
       });
@@ -250,7 +250,7 @@ const ConsultationChat = () => {
           <div className="w-9 h-9 rounded-full bg-gold/10 flex items-center justify-center text-gold font-semibold">{otherParty.name.slice(0, 1).toUpperCase()}</div>
           <div className="flex-1"><p className="text-foreground text-sm font-medium">{otherParty.name}</p><p className="text-muted-foreground text-xs">Design conversation</p></div>
           {messages.length > 0 && <button onClick={() => setReportOpen(true)} title="Report latest message" className="text-muted-foreground hover:text-destructive p-1.5"><Flag className="w-4 h-4" /></button>}
-          <button onClick={() => void toggleBlock()} disabled={blockLoading} title={blockedByPeer && !blockedByMe ? "This user has blocked you" : blockedByMe ? "Unblock user" : "Block user"} disabled={blockLoading || (blockedByPeer && !blockedByMe)} className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}><Ban className="w-4 h-4" /></button>
+          <button onClick={() => void toggleBlock()} title={blockedByPeer && !blockedByMe ? "This user has blocked you" : blockedByMe ? "Unblock user" : "Block user"} disabled={blockLoading || (blockedByPeer && !blockedByMe)} className={`p-1.5 ${isBlocked ? "text-destructive" : "text-muted-foreground hover:text-destructive"}`}><Ban className="w-4 h-4" /></button>
           {!online && <div className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md"><WifiOff className="w-3 h-3" /> Offline</div>}
           {online && queueCount > 0 && <div className="text-xs text-amber-400 bg-amber-400/10 border border-amber-400/30 px-2 py-1 rounded-md">Sending {queueCount}…</div>}
         </div>
