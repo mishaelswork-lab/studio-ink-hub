@@ -5,6 +5,8 @@ type PublicArtist = {
   id: string;
   status: string;
   og_state_rank: number | null;
+  featured: boolean;
+  featured_priority: number | null;
   name: string;
   specialty: string | null;
   studio_name: string | null;
@@ -28,7 +30,7 @@ export const isPublishedArtist = (artist: { status: string; available: boolean; 
 export function usePublicArtists() {
   return useQuery({
     queryKey: ["public-artists"],
-    staleTime: 60_000,
+    staleTime: 5_000,
     queryFn: async (): Promise<PublicArtist[]> => {
       const { data, error } = await supabase.functions.invoke("public-artist-discovery");
       if (error) throw error;
