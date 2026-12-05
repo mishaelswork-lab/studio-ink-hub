@@ -17,6 +17,11 @@ type PublicArtist = {
   reviewCount: number;
 };
 
+export const isPublishedArtist = (artist: { status: string; available: boolean; portfolio: string[] }) =>
+  artist.status === "active" &&
+  artist.available === true &&
+  new Set(artist.portfolio || []).size >= 2;
+
 export function usePublicArtists() {
   return useQuery({
     queryKey: ["public-artists"],
@@ -24,7 +29,9 @@ export function usePublicArtists() {
     queryFn: async (): Promise<PublicArtist[]> => {
       const { data, error } = await supabase.functions.invoke("public-artist-discovery");
       if (error) throw error;
-      return ((data?.artists || []) as Omit<PublicArtist, "studioName" | "studioId" | "avatar" | "reviewCount">[]).map(a => ({
+      return ((data?.artists || []) as Omit<PublicArtist, "studioName" | "studioId" | "avatar" | "reviewCount">[])
+        .filter(isPublishedArtist)
+        .map(a => ({
         ...a,
         studioName: a.studio_name || "Independent artist",
         studioId: a.studio_name || "Independent artist",
