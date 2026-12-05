@@ -207,7 +207,7 @@ const FeaturedArtists = () => {
                     <span className="text-foreground text-sm">{artist.rating}</span>
                     <span className="text-muted-foreground text-sm">({artist.reviewCount})</span>
                   </div>
-                  <span className="text-muted-foreground text-sm">₹{artist.hourlyRate}/hr</span>
+                  <span className="text-muted-foreground text-sm">₹{artist.hourly_rate}/hr</span>
                 </div>
               </div>
             </div>
