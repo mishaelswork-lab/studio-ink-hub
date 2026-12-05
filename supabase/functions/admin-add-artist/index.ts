@@ -87,10 +87,10 @@ Deno.serve(async (req) => {
       studio_name: studio_name?.trim() || null,
       specialty: specialty?.trim() || null,
       bio: bio?.trim() || null,
+      slug: `${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artist"}-${crypto.randomUUID().slice(0, 8)}`,
       hourly_rate: rate,
       experience_years: years,
-      portfolio_images: [],
-      application_status: "pending",
+      status: "pending",
       available: false,
     }).select().single();
 
