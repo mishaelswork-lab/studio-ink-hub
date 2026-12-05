@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   if (!artist) return json({ error: "Artist profile not found" }, 404);
 
   const { data: items, error: itemsError } = await admin.from("portfolio_items")
-    .select("id,media_url,approved").eq("artist_id", artist.id).order("created_at", { ascending: true });
+    .select("id,media_url,approved,moderation_status").eq("artist_id", artist.id).order("created_at", { ascending: true });
   if (itemsError) return json({ error: "Could not load portfolio" }, 500);
 
   const portfolio = [];
@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
       if (error || !data?.signedUrl) continue;
       signedUrl = data.signedUrl;
     }
-    portfolio.push({ id: item.id, path: item.media_url, url: signedUrl, approved: item.approved === true });
+    portfolio.push({ id: item.id, path: item.media_url, url: signedUrl, approved: item.approved === true, moderation_status: item.moderation_status });
   }
 
   let avatarUrl = artist.avatar_url;
