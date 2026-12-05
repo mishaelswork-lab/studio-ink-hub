@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CalendarDays, ImagePlus, DollarSign, Clock, Check, LogOut, Film, Upload, Link2, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
+import { CalendarDays, ImagePlus, DollarSign, Clock, Check, LogOut, Film, Upload, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
 import { FeaturedBoostCard } from "@/components/FeaturedBoostCard";
 import { Button } from "@/components/ui/button";
 import { useNavigate, Link } from "react-router-dom";
@@ -42,48 +42,16 @@ const defaultHours: AvailabilityHours = {
   sunday: { start: "10:00", end: "18:00", off: true },
 };
 
-const InstagramImportDialog = ({ onImport, type }: { onImport: (url: string, caption: string) => void; type: "reel" | "photo" }) => {
-  const [igUrl, setIgUrl] = useState("");
-  const [caption, setCaption] = useState("");
-  const [open, setOpen] = useState(false);
-
-  const handleImport = () => {
-    if (!igUrl.trim()) { toast.error("Please enter an Instagram URL"); return; }
-    if (!igUrl.includes("instagram.com")) { toast.error("Please enter a valid Instagram URL"); return; }
-    onImport(igUrl.trim(), caption.trim());
-    setIgUrl(""); setCaption(""); setOpen(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1 border-border text-foreground">
-          <Instagram className="w-4 h-4" /> Import {type === "reel" ? "Reel" : "Photo"} from IG
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="bg-card border-border">
-        <DialogHeader>
-          <DialogTitle className="font-heading text-foreground">Import from Instagram</DialogTitle>
-          <DialogDescription className="text-muted-foreground">Paste the URL of your Instagram {type}.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 mt-2">
-          <div>
-            <label className="text-sm text-muted-foreground mb-1.5 block">Instagram URL</label>
-            <div className="relative">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder={`https://www.instagram.com/${type === "reel" ? "reel" : "p"}/...`} value={igUrl} onChange={e => setIgUrl(e.target.value)} className="pl-10 bg-secondary border-border text-foreground" />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm text-muted-foreground mb-1.5 block">Caption (optional)</label>
-            <Textarea placeholder="Add a caption..." value={caption} onChange={e => setCaption(e.target.value)} className="bg-secondary border-border text-foreground resize-none" rows={3} />
-          </div>
-          <Button variant="gold" className="w-full gap-2" onClick={handleImport}><Instagram className="w-4 h-4" /> Import</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
+const InstagramImportDialog = ({ type }: { type: "reel" | "photo" }) => (
+  <Button
+    variant="outline"
+    size="sm"
+    className="gap-1 border-border text-foreground"
+    onClick={() => toast.info(`Instagram ${type} migration is coming soon. Upload original photo files directly for now.`)}
+  >
+    <Instagram className="w-4 h-4" /> Instagram import coming soon
+  </Button>
+);
 
 const ArtistDashboard = () => {
   const [activeTab, setActiveTab] = useState<Tab>("bookings");
@@ -169,42 +137,6 @@ const ArtistDashboard = () => {
     const r = await moderateImage(imageUrl);
     if (!r.allowed) toast.error(`Upload blocked: ${r.reason || "not tattoo/art"}. An admin can override.`);
     return r.allowed;
-  };
-
-  const handleInstagramImport = async (url: string, caption: string) => {
-    if (!artistProfile) return;
-    const ok = await moderate(url);
-    if (!ok) return;
-    const { logUsage } = await import("@/lib/usage");
-    logUsage("media", "reel-insert", { source: "instagram" });
-    const { error } = await supabase.from("reels").insert({
-      artist_id: artistProfile.id,
-      video_url: url,
-      instagram_url: url,
-      caption,
-      source: "instagram",
-      moderation_status: "pending",
-    });
-    if (error) { toast.error("Failed to import"); return; }
-    toast.success("Imported — pending admin review before it goes live");
-    const { data } = await supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false });
-    setReels(data || []);
-  };
-
-  const handleInstagramPhotoImport = async (url: string, caption: string) => {
-    if (!artistProfile) return;
-    const ok = await moderate(url);
-    if (!ok) return;
-    const { data: registration, error } = await supabase.functions.invoke("artist-portfolio-register", {
-      body: { media_url: url, media_type: "image", caption },
-    });
-    if (error || !registration?.item?.id) {
-      toast.error(registration?.error || error?.message || "Failed to import");
-      return;
-    }
-    setPortfolioItems(prev => [...prev, { id: registration.item.id, path: url, url, approved: false }]);
-    toast.success("Portfolio photo added and queued for review");
-    await refreshProfile();
   };
 
   const handlePortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -352,7 +284,7 @@ const ArtistDashboard = () => {
             <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
               <h2 className="font-heading text-2xl font-bold text-foreground">Portfolio</h2>
               <div className="flex gap-2">
-                <InstagramImportDialog onImport={handleInstagramPhotoImport} type="photo" />
+                <InstagramImportDialog type="photo" />
                 <label>
                   <Button variant="gold" size="sm" className="gap-1 cursor-pointer" asChild>
                     <span><ImagePlus className="w-4 h-4" /> Upload</span>
@@ -379,9 +311,9 @@ const ArtistDashboard = () => {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-heading text-2xl font-bold text-foreground">Reels</h2>
-              <InstagramImportDialog onImport={handleInstagramImport} type="reel" />
+              <InstagramImportDialog type="reel" />
             </div>
-            <p className="text-muted-foreground text-sm mb-6">Upload short videos or import from Instagram to showcase your work.</p>
+            <p className="text-muted-foreground text-sm mb-6">Instagram imports and direct video uploads are being prepared. Your photo portfolio uploads are available now.</p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {reels.map(reel => (
                 <div key={reel.id} className="relative aspect-[9/16] rounded-lg overflow-hidden border border-border group cursor-pointer">
@@ -397,9 +329,9 @@ const ArtistDashboard = () => {
                   </div>
                 </div>
               ))}
-              <div className="aspect-[9/16] rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center hover:border-gold/30 transition-colors cursor-pointer gap-2">
+              <div className="aspect-[9/16] rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 opacity-60">
                 <Film className="w-8 h-8 text-muted-foreground" />
-                <span className="text-muted-foreground text-xs">Add Reel</span>
+                <span className="text-muted-foreground text-xs">Video uploads coming soon</span>
               </div>
             </div>
           </div>
