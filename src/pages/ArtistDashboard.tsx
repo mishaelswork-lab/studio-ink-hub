@@ -9,13 +9,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { Database, Json } from "@/integrations/supabase/types";
+
+type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type BookingWithRelations = TableRow<"bookings"> & {
+  profiles: Pick<TableRow<"profiles">, "display_name"> | null;
+  design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
+};
 
 const tabs = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "portfolio", label: "Portfolio", icon: ImagePlus },
   { id: "reels", label: "Reels", icon: Film },
   { id: "certifications", label: "Certifications", icon: Award },
-  { id: "consultations", label: "Chats", icon: MessageSquare },
+  { id: "chats", label: "Chats", icon: MessageSquare },
   { id: "boost", label: "Get Featured", icon: Sparkles },
   { id: "availability", label: "Hours", icon: Clock },
   { id: "earnings", label: "Earnings", icon: DollarSign },
@@ -82,11 +89,10 @@ const ArtistDashboard = () => {
   const [activeTab, setActiveTab] = useState<Tab>("bookings");
   const { user, artistProfile, signOut, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [reels, setReels] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
-  const [consultations, setConsultations] = useState<any[]>([]);
-  const [certs, setCerts] = useState<any[]>([]);
+  const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
+  const [reels, setReels] = useState<TableRow<"reels">[]>([]);
+  const [payments, setPayments] = useState<TableRow<"payments">[]>([]);
+  const [certs, setCerts] = useState<TableRow<"artist_certifications">[]>([]);
   const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [newCert, setNewCert] = useState({ name: "", issuing_body: "", url: "" });
@@ -96,18 +102,16 @@ const ArtistDashboard = () => {
   useEffect(() => {
     if (!artistProfile || !user) return;
     const fetchData = async () => {
-      const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes, availabilityRes] = await Promise.all([
+      const [bookingsRes, reelsRes, paymentsRes, certsRes, availabilityRes] = await Promise.all([
         supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "captured"),
-        supabase.from("consultations").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("artist_availability").select("weekday,start_time,end_time,is_active").eq("artist_id", artistProfile.id).order("weekday"),
       ]);
       setBookings(bookingsRes.data || []);
       setReels(reelsRes.data || []);
       setPayments(paymentsRes.data || []);
-      setConsultations(consultationsRes.data || []);
       setCerts(certsRes.data || []);
       const { data: mediaData, error: mediaError } = await supabase.functions.invoke("artist-portfolio-media");
       if (mediaError) {
@@ -241,7 +245,7 @@ const ArtistDashboard = () => {
   const handleSaveAvailability = async () => {
     if (!artistProfile) return;
     setSavingHours(true);
-    const { error } = await supabase.rpc("artist_replace_weekly_availability", { p_schedule: availability as any });
+    const { error } = await supabase.rpc("artist_replace_weekly_availability", { p_schedule: availability as unknown as Json });
     setSavingHours(false);
     if (error) { toast.error("Failed to save"); return; }
     toast.success("Availability updated!");
@@ -399,28 +403,11 @@ const ArtistDashboard = () => {
           </div>
         )}
 
-        {activeTab === "consultations" && (
-          <div>
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-6">Design Consultations</h2>
-            <div className="space-y-4">
-              {consultations.length === 0 && <p className="text-muted-foreground">No consultation requests yet.</p>}
-              {consultations.map(c => (
-                <Link key={c.id} to={`/consultation/${c.id}`} className="bg-card rounded-lg border border-border p-5 block hover:border-gold/30 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-foreground font-medium">{c.design_description?.slice(0, 60) || "Design consultation"}...</p>
-                    <span className={`px-2.5 py-1 rounded-full text-xs ${c.status === "active" ? "bg-emerald-500/10 text-emerald-400" : c.status === "pending" ? "bg-gold/10 text-gold" : "bg-primary/10 text-primary"}`}>{c.status}</span>
-                  </div>
-                  <p className="text-muted-foreground text-xs">{new Date(c.created_at).toLocaleDateString()}</p>
-                  {c.reference_images?.length > 0 && (
-                    <div className="flex gap-2 mt-2">
-                      {c.reference_images.slice(0, 3).map((img: string, i: number) => (
-                        <img key={i} src={img} alt="ref" className="w-12 h-12 rounded object-cover border border-border" />
-                      ))}
-                    </div>
-                  )}
-                </Link>
-              ))}
-            </div>
+        {activeTab === "chats" && (
+          <div className="bg-card rounded-xl border border-border p-6">
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Customer chats</h2>
+            <p className="text-muted-foreground text-sm mb-4">Open your secure conversations with customers and respond to their design requests.</p>
+            <Button variant="gold" onClick={() => navigate("/artist-chats")}>Open chats</Button>
           </div>
         )}
 
