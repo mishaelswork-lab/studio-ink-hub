@@ -94,7 +94,7 @@ const PlatformSettingsPanel = () => {
         <NumberField label="Cover charge (₹)" value={draft.pricing.cover_charge} onChange={(v) => patch("pricing", { cover_charge: v })} />
         <NumberField label="Platform commission (%)" value={draft.pricing.commission_percent} onChange={(v) => patch("pricing", { commission_percent: v })} />
         <NumberField label="Membership price (₹)" value={draft.pricing.membership_price} onChange={(v) => patch("pricing", { membership_price: v })} />
-        <NumberField label="Membership duration (months)" value={draft.pricing.membership_months} onChange={(v) => patch("pricing", { membership_months: v })} />
+        <div className="rounded-md border border-border bg-secondary px-3 py-2.5"><p className="text-sm text-muted-foreground">Membership duration</p><p className="text-sm font-medium text-foreground">Lifetime access</p></div>
         <NumberField label="Featured boost price (₹)" value={draft.pricing.featured_boost_price} onChange={(v) => patch("pricing", { featured_boost_price: v })} />
         <NumberField label="Featured boost duration (days)" value={draft.pricing.featured_boost_days} onChange={(v) => patch("pricing", { featured_boost_days: v })} />
       </Card>
