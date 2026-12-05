@@ -27,7 +27,7 @@ const CustomerDashboard = () => {
     if (!user) return;
     const fetchData = async () => {
       const [bookingsRes, artistsRes, consultationsRes, referralRes] = await Promise.all([
-        supabase.from("bookings").select("*, artists(name, avatar_url, studio_name, specialty)").eq("customer_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("bookings").select("*, artists(name, avatar_url, studio_name, specialty), design_requests(brief, placement, size_description)").eq("customer_id", user.id).order("created_at", { ascending: false }),
         supabase.from("artists").select("*").eq("available", true).limit(6),
         supabase.from("consultations").select("*").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(5),
         supabase.from("referrals").select("*").eq("referrer_id", user.id).limit(1),
@@ -64,13 +64,13 @@ const CustomerDashboard = () => {
     const now = new Date();
     const activeBookings = bookings.filter(b => b.status === "confirmed" || b.status === "pending");
     activeBookings.forEach(booking => {
-      const bookingDt = parseBookingDateTime(booking.date, booking.time);
+      const bookingDt = parseBookingDateTime(booking.starts_at);
       if (!bookingDt) return;
       const diffMins = (bookingDt.getTime() - now.getTime()) / 60000;
       const keys = [
-        { mins: 60, key: `${booking.id}-60`, msg: "1 hour left!", desc: `${booking.style} appointment coming up!` },
-        { mins: 30, key: `${booking.id}-30`, msg: "30 minutes left!", desc: `${booking.style} — get ready!` },
-        { mins: 15, key: `${booking.id}-15`, msg: "15 minutes left!", desc: `${booking.style} — head to the studio!` },
+        { mins: 60, key: `${booking.id}-60`, msg: "1 hour left!", desc: `${bookingBrief(booking)} appointment coming up!` },
+        { mins: 30, key: `${booking.id}-30`, msg: "30 minutes left!", desc: `${bookingBrief(booking)} — get ready!` },
+        { mins: 15, key: `${booking.id}-15`, msg: "15 minutes left!", desc: `${bookingBrief(booking)} — head to the studio!` },
       ];
       keys.forEach(({ mins, key, msg, desc }) => {
         if (diffMins <= mins && diffMins > (mins === 60 ? 30 : mins === 30 ? 15 : 0) && !notifiedBookings.has(key)) {
@@ -89,20 +89,23 @@ const CustomerDashboard = () => {
     return () => clearInterval(interval);
   }, [bookings, checkReminders]);
 
-  const parseBookingDateTime = (dateStr: string, timeStr: string): Date | null => {
-    try {
-      const date = new Date(dateStr);
-      const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
-      if (!match) return null;
-      let hours = parseInt(match[1]);
-      const mins = parseInt(match[2]);
-      const ampm = match[3].toUpperCase();
-      if (ampm === "PM" && hours !== 12) hours += 12;
-      if (ampm === "AM" && hours === 12) hours = 0;
-      date.setHours(hours, mins, 0, 0);
-      return date;
-    } catch { return null; }
+  const parseBookingDateTime = (startsAt: string | null | undefined): Date | null => {
+    if (!startsAt) return null;
+    const date = new Date(startsAt);
+    return Number.isNaN(date.getTime()) ? null : date;
   };
+
+  const bookingBrief = (booking: any) =>
+    String(booking.design_requests?.brief || "Booking request").replace(/^\[(Tattoo|Piercing)\]\s*/i, "");
+
+  const formatBookingDate = (date: Date) =>
+    new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" }).format(date);
+
+  const formatBookingTime = (date: Date) =>
+    new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(date);
+
+  const bookingDateKey = (date: Date) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 
   const copyReferral = () => {
     navigator.clipboard.writeText(referralCode);
@@ -160,7 +163,7 @@ const CustomerDashboard = () => {
             <div className="space-y-4">
               {activeBookings.map(booking => {
                 const bookingDt = parseBookingDateTime(booking.date, booking.time);
-                const isToday = bookingDt && new Date().toDateString() === bookingDt.toDateString();
+                const isToday = bookingDt && bookingDateKey(new Date()) === bookingDateKey(bookingDt);
                 const artist = booking.artists;
                 return (
                   <div key={booking.id} className={`bg-card rounded-xl border p-5 ${isToday ? "border-gold shadow-[0_0_20px_-5px_hsl(var(--gold)/0.3)]" : "border-border"}`}>
@@ -173,12 +176,12 @@ const CustomerDashboard = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                       {artist?.avatar_url && <img src={artist.avatar_url} alt={artist.name} className="w-14 h-14 rounded-full object-cover border-2 border-gold/30 flex-shrink-0" />}
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-foreground font-medium text-lg">{booking.style}</h3>
+                        <h3 className="text-foreground font-medium text-lg">{bookingBrief(booking)}</h3>
                         <p className="text-muted-foreground text-sm">{artist?.name} · {artist?.studio_name}</p>
                         <div className="flex flex-wrap gap-3 mt-2 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5" /> {booking.date}</span>
-                          <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {booking.time}</span>
-                          <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {booking.placement}</span>
+                          <span className="flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5" /> {bookingDt ? formatBookingDate(bookingDt) : "Date unavailable"}</span>
+                          <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {bookingDt ? formatBookingTime(bookingDt) : "Time unavailable"}</span>
+                          <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {booking.design_requests?.placement || "Placement not specified"}</span>
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2">
@@ -284,8 +287,8 @@ const CustomerDashboard = () => {
               {pastBookings.slice(0, 5).map(booking => (
                 <div key={booking.id} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-foreground text-sm font-medium truncate">{booking.style}</p>
-                    <p className="text-muted-foreground text-xs">{booking.date} · {booking.placement}</p>
+                    <p className="text-foreground text-sm font-medium truncate">{bookingBrief(booking)}</p>
+                    <p className="text-muted-foreground text-xs">{booking.starts_at ? formatBookingDate(new Date(booking.starts_at)) : "Date unavailable"} · {booking.design_requests?.placement || "Placement not specified"}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {booking.status === "completed" && user && (
