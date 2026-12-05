@@ -28,7 +28,7 @@ export const useMembership = () => {
   const canChat = isMember || chatCount < 3;
   const chatsRemaining = isMember ? Infinity : Math.max(0, 3 - chatCount);
 
-  // chat_count is derived server-side from real consultations; here we only
+  // chat_count is incremented atomically by the server when a free conversation is created; here we only
   // re-read it so the UI stays in sync after a chat starts.
   const incrementChatCount = async () => {
     if (!user || isMember) return;
