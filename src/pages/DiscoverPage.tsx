@@ -124,16 +124,20 @@ const useDesignActions = (design: DesignRow) => {
   const sendToArtist = async () => {
     if (!user) { toast.error("Sign in to share with an artist"); return; }
     const t = toast.loading("Sending to your artist…");
-    const { data: cons } = await supabase
-      .from("consultations").select("id, artist_id, artists!inner(name)")
-      .eq("customer_id", user.id).eq("status", "active").limit(1).maybeSingle();
-    if (!cons) { toast.error("Start a consultation first to share designs", { id: t }); return; }
-    const { error } = await supabase.from("consultation_messages").insert({
-      consultation_id: cons.id, sender_id: user.id, image_url: design.image_url,
-      message: "Sharing this stencil idea",
+    const { data: cons, error: conversationError } = await supabase
+      .from("conversations").select("id, artists(name)")
+      .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (conversationError || !cons) { toast.error("Start a consultation first to share designs", { id: t }); return; }
+    const { error } = await supabase.from("messages").insert({
+      conversation_id: cons.id,
+      sender_id: user.id,
+      body: `Sharing this stencil idea: ${design.image_url}`,
     });
     if (error) toast.error("Could not send — try again", { id: t });
-    else toast.success(`Sent to ${(cons as any).artists?.name || "artist"}`, { id: t });
+    else {
+      await supabase.functions.invoke("notify-new-message", { body: { conversationId: cons.id, preview: "Shared a stencil idea" } });
+      toast.success(`Sent to ${cons.artists?.name || "artist"}`, { id: t });
+    }
   };
 
   return { handleShare, downloadPNG, downloadPDF, printDesign, sendToArtist };
