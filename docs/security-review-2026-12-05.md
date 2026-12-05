@@ -21,7 +21,7 @@ Target backend: Tartspace Supabase project ufvabnxcpxhusbdgunmb.
 - MCP booking creation uses the canonical booking-hold RPC and Razorpay order function; the unsupported cancellation tool is not exposed.
 - New signed-media and admin design-visibility Edge Functions/RPCs are prepared but not deployed.
 - AI chat now drops client-supplied assistant/system/developer turns and only forwards bounded user turns.
-- New conversation creation and two-way peer-blocking RPC migrations are prepared; the app chat flow now uses conversations/messages instead of legacy consultations tables.
+- New conversation creation and two-way peer-blocking RPC migrations are prepared; block-state lookup distinguishes whether the caller or peer created the block. The app chat flow now uses conversations/messages instead of legacy consultations tables.
 
 ## Remaining security blockers
 
