@@ -79,8 +79,8 @@ const PlatformSettingsPanel = () => {
       await savePlatformSettingGroup(group, draft[group]);
       await qc.invalidateQueries({ queryKey: ["platform-settings"] });
       toast.success("Settings saved");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not save settings");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Could not save settings");
     } finally {
       setSaving(null);
     }
