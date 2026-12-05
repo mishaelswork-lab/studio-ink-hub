@@ -7,7 +7,6 @@ import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Input } from "@/components/ui/input";
 
 const BookingPage = () => {
   const { artistId } = useParams();
@@ -72,9 +71,7 @@ const BookingPage = () => {
     }
 
     if (!artistDbId) {
-      toast.success("Booking request sent!", { description: "The artist will confirm your appointment shortly." });
-      sendPushNotification("🎨 Booking Confirmed!", `Great choice! Your session with ${artistName} is booked.`);
-      navigate("/");
+      toast.error("Artist profile is unavailable. Please refresh and try again.");
       return;
     }
 
