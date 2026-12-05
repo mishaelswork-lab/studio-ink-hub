@@ -14,7 +14,7 @@ import type { Database } from "@/integrations/supabase/types";
 type FavoriteRow = Database["public"]["Tables"]["favorites"]["Row"];
 type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
 type ReelRow = Database["public"]["Tables"]["reels"]["Row"] & { artists: Pick<ArtistRow, "name" | "avatar_url"> | null };
-type DesignRow = Database["public"]["Tables"]["designs"]["Row"];
+type DesignRow = Pick<Database["public"]["Tables"]["designs"]["Row"], "id" | "title" | "image_url" | "description" | "style" | "placement" | "artist_id" | "created_at">;
 
 const FavoritesPage = () => {
   const { user } = useAuth();
