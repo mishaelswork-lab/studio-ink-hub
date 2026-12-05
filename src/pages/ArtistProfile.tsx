@@ -16,13 +16,32 @@ const CinematicGallery = lazy(() =>
 import { shareLink } from "@/lib/share";
 import { SEO } from "@/lib/seo";
 import { toast } from "sonner";
+import type { Database } from "@/integrations/supabase/types";
+
+type PublicArtist = {
+  id: string;
+  status: string;
+  og_state_rank: number | null;
+  name: string;
+  specialty: string | null;
+  studio_name: string | null;
+  avatar_url: string | null;
+  hourly_rate: number;
+  experience_years?: number | null;
+  bio?: string | null;
+  rating: number;
+  available: boolean;
+  portfolio: string[];
+};
+type ArtistReview = Pick<Database["public"]["Tables"]["reviews"]["Row"], "rating" | "comment" | "created_at">;
+type ArtistCertification = Database["public"]["Tables"]["artist_certifications"]["Row"];
 
 const ArtistProfile = () => {
   const { id } = useParams();
   const { user } = useAuth();
-  const [dbArtist, setDbArtist] = useState<any>(null);
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [certs, setCerts] = useState<any[]>([]);
+  const [dbArtist, setDbArtist] = useState<PublicArtist | null>(null);
+  const [reviews, setReviews] = useState<ArtistReview[]>([]);
+  const [certs, setCerts] = useState<ArtistCertification[]>([]);
   const [loading, setLoading] = useState(true);
   const { isFavorite, toggle: toggleFav, loading: favLoading } = useFavorite("artist", id);
   const [reportOpen, setReportOpen] = useState(false);
@@ -48,10 +67,12 @@ const ArtistProfile = () => {
     const channel = supabase
       .channel(`artist-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "artists", filter: `id=eq.${id}` }, (payload) => {
-        if ((payload.new as any).status !== "active" || !(payload.new as any).available) setDbArtist(null);
-        else setDbArtist((prev: any) => prev ? ({ ...prev, status: (payload.new as any).status, available: (payload.new as any).available }) : prev);
-        const wasAvail = (payload.old as any)?.available;
-        const isAvail = (payload.new as any)?.available;
+        const next = payload.new as Database["public"]["Tables"]["artists"]["Row"];
+        const previous = payload.old as Partial<Database["public"]["Tables"]["artists"]["Row"]>;
+        if (next.status !== "active" || !next.available) setDbArtist(null);
+        else setDbArtist(prev => prev ? ({ ...prev, status: next.status, available: next.available }) : prev);
+        const wasAvail = previous.available;
+        const isAvail = next.available;
         if (wasAvail !== isAvail) toast.info(isAvail ? "Artist is now available" : "Artist marked unavailable");
       })
       .subscribe();
