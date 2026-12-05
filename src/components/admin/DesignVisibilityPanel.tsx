@@ -12,12 +12,9 @@ export default function DesignVisibilityPanel() {
     queryKey: ["admin-design-visibility", user?.id],
     enabled: !!user && isAdmin,
     queryFn: async () => {
-      const { data, error } = await supabase.from("designs")
-        .select("id, title, description, image_url, is_public, created_at")
-        .eq("is_public", true)
-        .order("created_at", { ascending: false });
+      const { data, error } = await supabase.rpc("admin_list_designs");
       if (error) throw error;
-      return data;
+      return (data || []).filter(design => design.is_public);
     },
   });
 
