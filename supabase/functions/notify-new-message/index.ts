@@ -1,4 +1,5 @@
 import { adminClient, guardCors, requireUser } from "../_shared/guard.ts";
+import * as webpush from "https://esm.sh/web-push@3.6.7";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -90,7 +91,6 @@ Deno.serve(async (req: Request) => {
   if (subscriptionsError) return json({ error: "Could not load push subscriptions" }, 500);
   if (!subscriptions?.length) return json({ ok: true, sent: 0 });
 
-  const { default: webpush } = await import("https://esm.sh/web-push@3.6.7");
   webpush.setVapidDetails(
     Deno.env.get("VAPID_SUBJECT") || "mailto:hello@tart.app",
     vapidPublic,
