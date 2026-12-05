@@ -108,7 +108,7 @@ const ArtistProfileEditor = () => {
   };
 
   const validateFile = (file: File) => {
-    if (!ALLOWED_TYPES.includes(file.type)) { toast.error("Only JPG, PNG, WEBP or HEIC images"); return false; }
+    if (!ALLOWED_TYPES.includes(file.type)) { toast.error("Only JPG, PNG or WEBP images"); return false; }
     if (file.size > MAX_FILE_BYTES) { toast.error("Each photo must be under 5MB"); return false; }
     return true;
   };
