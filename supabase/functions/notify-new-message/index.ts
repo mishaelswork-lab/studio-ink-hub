@@ -27,9 +27,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
-  const preview = typeof body.preview === "string"
-    ? body.preview.replace(/[\u0000-\u001f]/g, " ").slice(0, 140)
-    : "You have a new reply";
+  const previewText = typeof body.preview === "string" ? body.preview : "You have a new reply";
+  const preview = Array.from(previewText)
+    .filter(character => character.charCodeAt(0) >= 32 || character === "\t")
+    .slice(0, 140)
+    .join("");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversationId)) {
     return json({ error: "Invalid conversation" }, 400);
   }
