@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 export type PlatformSettings = {
   pricing: {
@@ -62,12 +63,15 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {
   const { data, error } = await supabase.from("platform_settings").select("key, value");
   if (error) throw error;
-  const merged: any = structuredClone(DEFAULT_SETTINGS);
+
+  const merged = structuredClone(DEFAULT_SETTINGS);
   for (const row of data ?? []) {
+    if (!Object.prototype.hasOwnProperty.call(merged, row.key)) continue;
+    if (!row.value || typeof row.value !== "object" || Array.isArray(row.value)) continue;
     const key = row.key as keyof PlatformSettings;
-    if (merged[key]) merged[key] = { ...merged[key], ...(row.value as object) };
+    Object.assign(merged[key], row.value);
   }
-  return merged as PlatformSettings;
+  return merged;
 }
 
 export function usePlatformSettings() {
@@ -79,10 +83,13 @@ export function usePlatformSettings() {
   return { settings: query.data ?? DEFAULT_SETTINGS, ...query };
 }
 
-export async function savePlatformSettingGroup(key: keyof PlatformSettings, value: object) {
+export async function savePlatformSettingGroup<K extends keyof PlatformSettings>(
+  key: K,
+  value: PlatformSettings[K],
+) {
   const { data: session } = await supabase.auth.getUser();
   const { error } = await supabase
     .from("platform_settings")
-    .upsert({ key, value: value as any, updated_by: session.user?.id ?? null }, { onConflict: "key" });
+    .upsert({ key, value: value as unknown as Json, updated_by: session.user?.id ?? null }, { onConflict: "key" });
   if (error) throw error;
 }
