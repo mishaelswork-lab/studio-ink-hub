@@ -81,7 +81,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS artists_unique_og_state_rank
   WHERE og_state_rank IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.artist_set_state(p_state text)
-RETURNS text
+RETURNS TABLE(state text, og_state_rank integer)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
@@ -117,7 +117,7 @@ BEGIN
     RETURNING * INTO v_artist;
   END IF;
 
-  RETURN v_artist.state;
+  RETURN QUERY SELECT v_artist.state, v_artist.og_state_rank;
 END;
 $$;
 
