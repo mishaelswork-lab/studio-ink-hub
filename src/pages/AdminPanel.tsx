@@ -302,11 +302,11 @@ const AdminPanel = () => {
         if (error) { toast.error(error.message || "Could not remove reported reel"); return; }
         toast.success("Reported reel removed from public moderation");
       } else if (r.content_type === "design") {
-        const { error } = await supabase.rpc("admin_moderate_design", {
+        const { data, error } = await supabase.rpc("admin_moderate_design", {
           p_design_id: r.content_id,
           p_reason: reason,
         });
-        if (error) { toast.error(error.message || "Could not unpublish reported design"); return; }
+        if (error || data !== true) { toast.error(error?.message || "Could not unpublish reported design"); return; }
         toast.success("Reported design unpublished");
       } else {
         toast.error("Artist and message reports require manual review; no automatic removal was performed.");
