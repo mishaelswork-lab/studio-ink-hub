@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, memo } from "react";
 import { Link } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Navbar } from "@/components/layout/Navbar";
 import { Heart, Share2, ExternalLink, Image as ImageIcon, Play, Download, Printer, Flag, FileText } from "lucide-react";
 import { reels } from "@/data/mockReels";
@@ -279,9 +279,7 @@ const DesignCard = ({ design, onReport }: { design: DesignRow; onReport: (d: Des
 const PAGE = 30;
 
 const DesignsFeed = () => {
-  const qc = useQueryClient();
   const { user } = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
   const [reportDialog, setReportDialog] = useState<DesignRow | null>(null);
   const [reportReason, setReportReason] = useState(REPORT_REASONS[0]);
   const [reportNote, setReportNote] = useState("");
@@ -330,12 +328,7 @@ const DesignsFeed = () => {
 
 
 
-  const triggerRefresh = async () => {
-    setRefreshing(true);
-    await qc.invalidateQueries({ queryKey: ["public-designs"] });
-    toast.success("Designs refreshed");
-    setRefreshing(false);
-  };
+
 
   const submitReport = async () => {
     if (!user) { toast.error("Sign in to report"); return; }
