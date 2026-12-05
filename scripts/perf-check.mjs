@@ -13,8 +13,8 @@ import { readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE_URL = process.env.BASE_URL || "https://id-preview--14974305-742c-46c1-884a-ecc456ee5259.lovable.app";
-const SUPABASE_URL = "https://ccfbfcbgljivdkqsayes.supabase.co";
-const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNjZmJmY2JnbGppdmRrcXNheWVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0NjAwNTYsImV4cCI6MjA5MTAzNjA1Nn0.9itK_QsH4fPTWazEmyaA2SRe-h4hBzKo_6hNlBMDB_k";
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const ANON_KEY = process.env.SUPABASE_ANON_KEY;
 
 const fmt = (b) => b > 1024 * 1024 ? `${(b/1024/1024).toFixed(2)} MB` : `${(b/1024).toFixed(1)} KB`;
 const c = { g: "\x1b[32m", y: "\x1b[33m", r: "\x1b[31m", d: "\x1b[2m", b: "\x1b[1m", x: "\x1b[0m" };
@@ -62,9 +62,10 @@ async function timeIt(label, fn) {
 
 async function apiLatency() {
   console.log(`\n${c.b}🌐 Supabase REST latency${c.x}`);
+  if (!SUPABASE_URL || !ANON_KEY) { console.log(`${c.y}  Set SUPABASE_URL and SUPABASE_ANON_KEY to run API checks.${c.x}`); return; }
   const headers = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` };
   await timeIt("artists list", async () => {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/artists?select=id,name&limit=20`, { headers });
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/artists?select=id,name&status=eq.active&available=eq.true&limit=20`, { headers });
     const d = await r.json(); return { note: `${d.length} rows` };
   });
   await timeIt("reels list", async () => {
@@ -72,7 +73,7 @@ async function apiLatency() {
     const d = await r.json(); return { note: `${d.length} rows` };
   });
   await timeIt("daily designs", async () => {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/daily_designs?select=id&limit=20`, { headers });
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/designs?select=id&is_public=eq.true&limit=20`, { headers });
     const d = await r.json(); return { note: `${d.length} rows` };
   });
 }
