@@ -40,7 +40,7 @@ const StudiosPage = () => {
               <h2 className="font-heading text-lg font-semibold text-foreground">Featured Artists</h2>
             </div>
             <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-              {featured.map((f: any) => {
+              {featured.map(f => {
                 const artist = artists.find(a => a.id === f.artist_id);
                 if (!artist) return null;
                 return (
