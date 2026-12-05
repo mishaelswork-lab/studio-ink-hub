@@ -142,8 +142,8 @@ const BookingPage = () => {
             setPaying(false);
             return;
           }
-          toast.success("Payment successful! Booking confirmed.", { description: "The artist will review your appointment." });
-          sendPushNotification("🎨 Booking Confirmed!", `Excellent choice! Your session with ${artistName} is confirmed. You're going to love it!`);
+          toast.success("Payment successful! Booking request sent.", { description: "Your appointment is awaiting artist confirmation." });
+          sendPushNotification("🎨 Booking request sent", `Your session request with ${artistName} is awaiting artist confirmation.`);
           navigate("/dashboard");
         },
         prefill: { email: user.email },
