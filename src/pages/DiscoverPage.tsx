@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useMemo, memo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Navbar } from "@/components/layout/Navbar";
 import { Heart, Share2, ExternalLink, Image as ImageIcon, Play, Download, Printer, Flag, FileText } from "lucide-react";
 import { reels } from "@/data/mockReels";
@@ -20,12 +20,13 @@ import { toast } from "sonner";
 
 interface DesignRow {
   id: string;
-  external_id: string;
+  title: string;
   image_url: string;
-  thumb_url: string | null;
-  source_url: string | null;
-  photographer: string | null;
   description: string | null;
+  style: string | null;
+  placement: string | null;
+  artist_id: string | null;
+  created_at: string | null;
 }
 
 const REPORT_REASONS = [
@@ -36,7 +37,7 @@ const REPORT_REASONS = [
   "Other",
 ];
 
-const fileBase = (d: DesignRow) => `tart-stencil-${d.external_id.replace(/[^a-z0-9]/gi, "-")}`;
+const fileBase = (d: DesignRow) => `tart-stencil-${d.id}`;
 
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
@@ -49,12 +50,13 @@ const loadImage = (src: string) =>
 
 const useDesignActions = (design: DesignRow) => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleShare = async () => {
     const ok = await shareLink({
       title: "Tattoo stencil idea",
-      text: design.description || "Check out this tattoo stencil",
-      url: design.source_url || design.image_url,
+      text: design.title || design.description || "Check out this tattoo design",
+      url: design.image_url,
     });
     return ok;
   };
@@ -122,18 +124,19 @@ const useDesignActions = (design: DesignRow) => {
   };
 
   const sendToArtist = async () => {
-    if (!user) { toast.error("Sign in to share with an artist"); return; }
-    const t = toast.loading("Sending to your artist…");
-    const { data: cons } = await supabase
-      .from("consultations").select("id, artist_id, artists!inner(name)")
-      .eq("customer_id", user.id).eq("status", "active").limit(1).maybeSingle();
-    if (!cons) { toast.error("Start a consultation first to share designs", { id: t }); return; }
-    const { error } = await supabase.from("consultation_messages").insert({
-      consultation_id: cons.id, sender_id: user.id, image_url: design.image_url,
-      message: "Sharing this stencil idea",
-    });
-    if (error) toast.error("Could not send — try again", { id: t });
-    else toast.success(`Sent to ${(cons as any).artists?.name || "artist"}`, { id: t });
+    if (!user) { toast.error("Sign in to contact an artist"); return; }
+    if (!design.artist_id) { toast.info("This inspiration is not linked to an ArtSpace artist yet."); return; }
+    const { data: existing, error } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("customer_id", user.id)
+      .eq("artist_id", design.artist_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) { toast.error("Could not open artist conversation"); return; }
+    if (existing?.id) navigate("/consultation/" + existing.id);
+    else navigate("/consult/" + design.artist_id);
   };
 
   return { handleShare, downloadPNG, downloadPDF, printDesign, sendToArtist };
@@ -150,7 +153,7 @@ const ActionRow = ({
 
   const items = [
     { label: isFavorite ? "Saved" : "Save idea", icon: Heart, onClick: toggle, active: isFavorite },
-    { label: "Send to artist", icon: ExternalLink, onClick: sendToArtist },
+    { label: "Message artist", icon: ExternalLink, onClick: sendToArtist },
     { label: "Print stencil", icon: Printer, onClick: printDesign },
     { label: "PNG", icon: Download, onClick: downloadPNG },
     { label: "PDF", icon: FileText, onClick: downloadPDF },
@@ -246,8 +249,8 @@ const DesignCard = ({ design, onReport }: { design: DesignRow; onReport: (d: Des
       >
 
         <img
-          src={design.thumb_url || design.image_url}
-          alt={design.description || "Tattoo stencil"}
+          src={design.image_url}
+          alt={design.title || design.description || "Tattoo design"}
           loading="lazy"
           decoding="async"
           draggable={false}
@@ -288,9 +291,7 @@ const DesignCard = ({ design, onReport }: { design: DesignRow; onReport: (d: Des
 const PAGE = 30;
 
 const DesignsFeed = () => {
-  const qc = useQueryClient();
   const { user } = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
   const [reportDialog, setReportDialog] = useState<DesignRow | null>(null);
   const [reportReason, setReportReason] = useState(REPORT_REASONS[0]);
   const [reportNote, setReportNote] = useState("");
@@ -298,19 +299,18 @@ const DesignsFeed = () => {
   const sentinel = useRef<HTMLDivElement>(null);
 
   const { data: designs = [], isLoading } = useQuery<DesignRow[]>({
-    queryKey: ["daily_designs"],
+    queryKey: ["public-designs"],
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("daily_designs")
-        .select("*")
-        .eq("published", true)
-        .eq("active", true)
-        .like("external_id", "pinterest:%")
-        .order("fetched_at", { ascending: false })
+      const { data, error } = await supabase
+        .from("designs")
+        .select("id,title,image_url,description,style,placement,artist_id,created_at")
+        .eq("is_public", true)
+        .order("created_at", { ascending: false })
         .limit(500);
-      return data || [];
+      if (error) throw error;
+      return (data || []) as DesignRow[];
     },
   });
 
@@ -340,23 +340,21 @@ const DesignsFeed = () => {
 
 
 
-  const triggerRefresh = async () => {
-    setRefreshing(true);
-    const { error } = await supabase.functions.invoke("refresh-designs");
-    if (error) toast.error("Refresh failed");
-    else { toast.success("Designs refreshed"); await qc.invalidateQueries({ queryKey: ["daily_designs"] }); }
-    setRefreshing(false);
-  };
+
 
   const submitReport = async () => {
     if (!user) { toast.error("Sign in to report"); return; }
     if (!reportDialog) return;
-    const reasonText = reportReason + (reportNote.trim() ? ` — ${reportNote.trim()}` : "");
-    const { error } = await supabase.from("design_reports").insert({
-      design_id: reportDialog.id, reporter_id: user.id, reason: reasonText,
+    const { error } = await supabase.from("content_reports").insert({
+      reporter_id: user.id,
+      content_type: "design",
+      content_id: reportDialog.id,
+      reason: reportReason,
+      details: reportNote.trim() || null,
+      status: "pending",
     });
     if (error) {
-      if ((error as any).code === "23505") toast.error("You already reported this design");
+      if (error.code === "23505") toast.error("You already reported this design");
       else toast.error("Report failed — try again");
     } else {
       toast.success("Thanks — our team will review it");
@@ -368,12 +366,11 @@ const DesignsFeed = () => {
 
   if (designs.length === 0) {
     return (
-      <div className="text-center py-12">
+      <div className="text-center py-12 px-4">
         <ImageIcon className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-        <p className="text-muted-foreground text-sm mb-4">No designs cached yet. Pull the latest pins.</p>
-        <Button variant="gold" size="sm" onClick={triggerRefresh} disabled={refreshing}>
-          {refreshing ? "Loading…" : "Load designs"}
-        </Button>
+        <h2 className="font-heading text-lg text-foreground mb-2">The design gallery is being curated</h2>
+        <p className="text-muted-foreground text-sm mb-5">There are no public designs available yet. Explore approved artist portfolios while new designs are added.</p>
+        <Link to="/studios"><Button variant="gold" size="sm">Discover artists</Button></Link>
       </div>
     );
   }

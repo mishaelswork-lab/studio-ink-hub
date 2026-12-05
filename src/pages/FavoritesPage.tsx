@@ -1,5 +1,5 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Heart, Star, Trash2, ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -8,13 +8,22 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
+import { usePublicArtists } from "@/hooks/usePublicArtists";
+import type { Database } from "@/integrations/supabase/types";
+
+type FavoriteRow = Database["public"]["Tables"]["favorites"]["Row"];
+type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
+type ReelRow = Database["public"]["Tables"]["reels"]["Row"] & { artists: Pick<ArtistRow, "name" | "avatar_url"> | null };
+type DesignRow = Pick<Database["public"]["Tables"]["designs"]["Row"], "id" | "title" | "image_url" | "description" | "style" | "placement" | "artist_id" | "created_at">;
 
 const FavoritesPage = () => {
   const { user } = useAuth();
-  const [favorites, setFavorites] = useState<any[]>([]);
-  const [artists, setArtists] = useState<any[]>([]);
-  const [reels, setReels] = useState<any[]>([]);
-  const [designs, setDesigns] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteRow[]>([]);
+  const [favoriteArtistIds, setFavoriteArtistIds] = useState<string[]>([]);
+  const { data: publicArtists = [] } = usePublicArtists();
+  const artists = useMemo(() => publicArtists.filter(artist => favoriteArtistIds.includes(artist.id)), [publicArtists, favoriteArtistIds]);
+  const [reels, setReels] = useState<ReelRow[]>([]);
+  const [designs, setDesigns] = useState<DesignRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"artists" | "reels" | "designs">("artists");
 
@@ -28,16 +37,13 @@ const FavoritesPage = () => {
       const reelIds = (favs || []).filter(f => f.item_type === "reel").map(f => f.item_id);
       const designIds = (favs || []).filter(f => f.item_type === "design").map(f => f.item_id);
 
-      if (artistIds.length > 0) {
-        const { data } = await supabase.from("artists").select("*").in("id", artistIds);
-        setArtists(data || []);
-      }
+      setFavoriteArtistIds(artistIds);
       if (reelIds.length > 0) {
         const { data } = await supabase.from("reels").select("*, artists(name, avatar_url)").in("id", reelIds);
         setReels(data || []);
       }
       if (designIds.length > 0) {
-        const { data } = await supabase.from("daily_designs").select("*").in("id", designIds);
+        const { data } = await supabase.from("designs").select("id,title,image_url,description,style,placement,artist_id,created_at").eq("is_public", true).in("id", designIds);
         setDesigns(data || []);
       }
       setLoading(false);
@@ -49,7 +55,7 @@ const FavoritesPage = () => {
     const { error } = await supabase.from("favorites").delete().eq("user_id", user!.id).eq("item_type", itemType).eq("item_id", itemId);
     if (error) { toast.error("Failed to remove"); return; }
     setFavorites(prev => prev.filter(f => !(f.item_type === itemType && f.item_id === itemId)));
-    if (itemType === "artist") setArtists(prev => prev.filter(a => a.id !== itemId));
+    if (itemType === "artist") setFavoriteArtistIds(prev => prev.filter(id => id !== itemId));
     if (itemType === "reel") setReels(prev => prev.filter(r => r.id !== itemId));
     if (itemType === "design") setDesigns(prev => prev.filter(d => d.id !== itemId));
     toast.success("Removed from favorites");
@@ -89,10 +95,10 @@ const FavoritesPage = () => {
             {artists.length === 0 && <p className="text-muted-foreground text-sm">No favorite artists yet. Browse studios to add some!</p>}
             {artists.map(artist => (
               <div key={artist.id} className="bg-card rounded-lg border border-border p-4 flex items-center gap-4">
-                <img src={artist.avatar_url || "https://via.placeholder.com/48"} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
+                <img src={artist.avatar} alt={artist.name} className="w-12 h-12 rounded-full object-cover border border-gold/30" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2"><Link to={`/artist/${artist.id}`} className="text-foreground font-medium hover:text-gold transition-colors">{artist.name}</Link><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
-                  <p className="text-muted-foreground text-xs">{artist.specialty} · {artist.studio_name}</p>
+                  <p className="text-muted-foreground text-xs">{artist.specialty} · {artist.studioName}</p>
                   <div className="flex items-center gap-1 mt-1">
                     <Star className="w-3 h-3 fill-gold text-gold" />
                     <span className="text-xs text-foreground">{artist.rating}</span>
@@ -134,7 +140,7 @@ const FavoritesPage = () => {
             {designs.length === 0 && <p className="text-muted-foreground text-sm">No saved designs. Browse Discover → Designs to save inspiration!</p>}
             {designs.map(d => (
               <div key={d.id} className="break-inside-avoid mb-3 relative group rounded-lg overflow-hidden border border-border">
-                <img src={d.thumb_url || d.image_url} alt={d.description || "Tattoo design"} loading="lazy" className="w-full" />
+                <img src={d.image_url} alt={d.title || d.description || "Tattoo design"} loading="lazy" className="w-full" />
                 <button onClick={() => removeFavorite("design", d.id)} className="absolute top-2 right-2 bg-black/50 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                   <Trash2 className="w-3.5 h-3.5 text-white" />
                 </button>

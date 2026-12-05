@@ -1,0 +1,66 @@
+# Android + iOS Native Release Plan
+
+Status: approved direction; implementation not yet scaffolded.
+Target: Android and iOS in parallel, with the existing web application retained as supporting infrastructure.
+Native strategy: reuse the existing Vite + React + TypeScript application and Supabase backend, then package it with Capacitor. Do not create a second app or duplicate backend.
+
+## Repository audit (2026-12-06)
+
+Verified on `launch-readiness-reconciled-2026-12-05`:
+- `package.json` has no `@capacitor/*` dependencies or native build scripts.
+- No `capacitor.config.*`, `android/`, or `ios/` project was found in the Lovable project file inventory.
+- `src/lib/platform.ts` already probes `window.Capacitor` and hides digital-goods purchase UI on native iOS, but it is only a defensive helper until a native runtime exists.
+- App routing uses React Router `BrowserRouter`; deep-link and cold-start routing need explicit validation in a native shell.
+- `public/sw.js` implements web push. It does not implement native push registration or APNs/FCM token handling.
+- The app currently loads Razorpay Checkout JS from the web. Native payment behavior must be separately validated; do not assume the web checkout SDK works inside native shells.
+- The existing store-compliance plan records Apple Sign in, in-app account deletion, UGC moderation, age gate, privacy disclosures and iOS digital-goods restrictions. Re-verify each against current code and current store policies; the document is not proof of completion.
+- `index.html` contains a Supabase preconnect host that differs from the configured project identifier recorded for this product. Verify the actual runtime `VITE_SUPABASE_URL` before changing the preconnect hint. Do not change backend targets as part of native packaging.
+
+## Safe implementation sequence
+
+### Phase 0 — source-of-truth and compatibility (before adding packages)
+1. Reconcile the active GitHub PR branch with the Lovable project commit. Do not edit Lovable main independently while PR #5 contains unreconciled work.
+2. Verify the runtime Supabase URL/project ID from environment configuration without exposing keys. Confirm it is the approved Tartspace project `ufvabnxcpxhusbdgunmb`.
+3. Inspect auth redirect URLs, OAuth providers, OTP/deep-link callbacks, storage upload flows, Razorpay order/verification functions and current push subscription flow.
+4. Reconfirm iOS/Android payment policy treatment for the actual membership and boost entitlements. Preserve server-side verification; never grant entitlements from client callbacks.
+
+### Phase 1 — Capacitor foundation (additive)
+1. Add compatible `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, and `@capacitor/ios` dependencies using the repository's package manager and regenerate the lockfile in the same commit.
+2. Add `capacitor.config.ts` with stable app ID (owner-confirmed before store submission), app name, `webDir: "dist"`, and no hard-coded production server URL.
+3. Add npm scripts for web build, Capacitor sync, and platform open/build tasks.
+4. Generate Android and iOS native projects only after dependency/lockfile CI passes. Keep signing credentials out of Git.
+5. Preserve the normal hosted web build and existing service worker behavior.
+
+### Phase 2 — native experience
+- Handle safe areas, status bar, keyboard resize, back navigation, app lifecycle, offline/error states and external URL opening.
+- Use native photo picker/camera only when needed and request permissions at point of use.
+- Implement native push registration and secure token lifecycle; retain web push for browsers.
+- Add universal/app links and auth callback handling, including cold starts and already-running app.
+- Audit file uploads, image compression, large video uploads, downloads and share flows on real devices.
+- Add platform-aware error reporting without logging tokens or personal content.
+
+### Phase 3 — store compliance and payment gates
+- Verify Sign in with Apple where required by the final sign-in provider set.
+- Verify in-app account deletion and backend deletion/retention behavior before submission.
+- Verify report/block coverage, moderation response process, age rating, privacy labels and Play Data Safety declarations.
+- Keep real-world booking/service payments distinct from digital features.
+- Do not expose iOS membership/boost checkout until an App Store-compliant purchase path is approved and implemented. Do not assume hiding a button alone is sufficient; enforce entitlements server-side.
+- Validate Android payment policy and Razorpay behavior in a test environment.
+- No live charges, refunds, production credentials or store submissions without owner approval.
+
+### Phase 4 — verification and release
+- CI: install/lockfile check, lint, TypeScript, unit tests, web build, Android build, iOS build.
+- Test on physical Android and iPhone devices: signup/login, OAuth/OTP return, discovery, portfolio uploads, chat, push, booking, payment sandbox, account deletion, report/block, background/resume and deep links.
+- Test customer, artist and admin permission boundaries.
+- Prepare store screenshots, descriptions, age ratings, privacy declarations, support URL, review credentials (least privilege), signing and release tracks.
+- Release Android and iOS independently after explicit owner approval. Keep web infrastructure available for legal/support pages, app links and fallback access.
+
+## Current blockers / owner inputs
+- Confirm final public app display name and bundle identifier/package ID before native project generation.
+- Apple Developer and Google Play Console accounts, signing and store access are owner-controlled.
+- Final production web domain is not required to start native scaffolding, but it is needed for production OAuth redirects, app/universal links and CORS allowlisting.
+- Need a verified disposable Supabase test project and test accounts for end-to-end security testing.
+
+## Guardrails
+- No production migrations, deploys, DNS changes, live payment credentials, real charges/refunds, signing-key commits or store submissions without explicit approval.
+- Keep all work on the active launch branch until PR review; do not overwrite Lovable main or merge PR #5 as a shortcut.
