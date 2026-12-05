@@ -76,7 +76,7 @@ const AdminPanel = () => {
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
       supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description), artists(name)").order("created_at", { ascending: false }),
       supabase.from("reels").select("*").order("created_at", { ascending: false }),
-      supabase.from("payments").select("*").eq("status", "completed"),
+      supabase.from("payments").select("*").eq("status", "captured"),
       supabase.from("reels").select("*, artists(name)").in("moderation_status", ["flagged", "pending"]).order("created_at", { ascending: false }),
       supabase.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("featured_requests").select("*, artists(name, avatar_url, specialty)").order("created_at", { ascending: false }),
