@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { SEO } from "@/lib/seo";
+import { ArtistStateSelect } from "@/components/artist/ArtistStateSelect";
+import { INDIAN_STATES_AND_UTS } from "@/lib/indiaStates";
 
 const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 24;
@@ -28,6 +30,7 @@ const resolvePrivateImage = async (path: string) => {
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80, "Name is too long"),
+  state: z.enum(INDIAN_STATES_AND_UTS, { error: "Choose your state or union territory" }),
   studio_name: z.string().trim().max(80, "Studio name is too long"),
   specialty: z.string().trim().max(60, "Specialty is too long"),
   bio: z.string().trim().max(1500, "Bio must be 1500 characters or fewer"),
@@ -40,7 +43,7 @@ const ArtistProfileEditor = () => {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    name: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
+    name: "", state: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
   });
   const [images, setImages] = useState<Array<{ id: string; path: string; url: string }>>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -55,6 +58,7 @@ const ArtistProfileEditor = () => {
     let cancelled = false;
     setForm({
       name: artistProfile.name || "",
+      state: artistProfile.state || "",
       studio_name: artistProfile.studio_name || "",
       specialty: artistProfile.specialty || "",
       bio: artistProfile.bio || "",
@@ -212,6 +216,7 @@ const ArtistProfileEditor = () => {
     if (!artistProfile) return;
     const parsed = profileSchema.safeParse({
       name: form.name,
+      state: form.state,
       studio_name: form.studio_name,
       specialty: form.specialty,
       bio: form.bio,
@@ -232,6 +237,10 @@ const ArtistProfileEditor = () => {
     }
 
     setSaving(true);
+    if (!artistProfile.state) {
+      const { error: stateError } = await supabase.rpc("artist_set_state", { p_state: parsed.data.state });
+      if (stateError) { setSaving(false); toast.error(stateError.message || "Could not save your state"); return; }
+    }
     const { error: profileError } = await supabase.rpc("artist_update_own_profile", {
       p_name: parsed.data.name,
       p_studio_name: parsed.data.studio_name || "",
@@ -262,6 +271,10 @@ const ArtistProfileEditor = () => {
     });
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     setSaving(true);
+    if (!artistProfile.state) {
+      const { error: stateError } = await supabase.rpc("artist_set_state", { p_state: parsed.data.state });
+      if (stateError) { setSaving(false); toast.error(stateError.message || "Could not save your state"); return; }
+    }
     const { error: profileError } = await supabase.rpc("artist_update_own_profile", {
       p_name: parsed.data.name,
       p_studio_name: parsed.data.studio_name || "",
@@ -351,6 +364,11 @@ const ArtistProfileEditor = () => {
             <div>
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="ap-name">Name</label>
               <Input id="ap-name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} maxLength={80} className="bg-secondary border-border" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-sm text-muted-foreground mb-1 block">State or union territory</label>
+              <ArtistStateSelect value={form.state} onChange={state => setForm(p => ({ ...p, state }))} disabled={saving || Boolean(artistProfile?.state)} />
+              <p className="text-xs text-muted-foreground mt-1">{artistProfile?.state ? "State is locked after OG allocation." : "Choose your state once; your OG position is allocated automatically."}</p>
             </div>
             <div>
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="ap-studio">Studio</label>
