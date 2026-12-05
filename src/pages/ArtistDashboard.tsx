@@ -61,7 +61,7 @@ const ArtistDashboard = () => {
   const [reels, setReels] = useState<TableRow<"reels">[]>([]);
   const [payments, setPayments] = useState<TableRow<"payments">[]>([]);
   const [certs, setCerts] = useState<TableRow<"artist_certifications">[]>([]);
-  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean }>>([]);
+  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }>>([]);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [newCert, setNewCert] = useState({ name: "", issuing_body: "", url: "" });
   const [availability, setAvailability] = useState<AvailabilityHours>(defaultHours);
@@ -170,7 +170,7 @@ const ArtistDashboard = () => {
       toast.error(registration?.error || error?.message || "Failed to save");
       return;
     }
-    setPortfolioItems(prev => [...prev, { id: registration.item.id, path, url: signed.signedUrl, approved: false }]);
+    setPortfolioItems(prev => [...prev, { id: registration.item.id, path, url: signed.signedUrl, approved: false, moderation_status: "pending" }]);
     toast.success("Photo added and queued for review");
     await refreshProfile();
   };
@@ -295,8 +295,11 @@ const ArtistDashboard = () => {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {portfolioItems.map((item, i) => (
-                <div key={item.id} className="aspect-square rounded-lg overflow-hidden border border-border">
+                <div key={item.id} className="relative aspect-square rounded-lg overflow-hidden border border-border">
                   <img src={item.url} alt={`Work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+                  <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[10px] text-foreground">
+                    {item.moderation_status === "approved" ? "Approved" : item.moderation_status === "rejected" ? "Rejected" : "Pending review"}
+                  </span>
                 </div>
               ))}
               <label className="aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center hover:border-gold/30 transition-colors cursor-pointer">
