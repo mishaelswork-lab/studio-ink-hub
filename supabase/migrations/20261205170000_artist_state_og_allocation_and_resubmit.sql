@@ -150,6 +150,7 @@ BEGIN
   SELECT count(DISTINCT media_url) INTO v_photo_count
   FROM public.portfolio_items
   WHERE artist_id = v_artist.id
+    AND media_type = 'image'
     AND media_url IS NOT NULL
     AND length(trim(media_url)) > 0;
   IF v_photo_count < 2 THEN
