@@ -30,6 +30,7 @@ type PublicArtist = {
   experience_years?: number | null;
   bio?: string | null;
   rating: number;
+  review_count: number;
   available: boolean;
   portfolio: string[];
 };
@@ -104,7 +105,7 @@ const ArtistProfile = () => {
   const specialty = artist.specialty;
   const studioName = artist.studio_name;
   const experience = `${artist.experience_years || 0} years`;
-  const rating = reviews.length ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length : 0;
+  const rating = artist.rating;
   const bio = artist.bio;
   const hourlyRate = artist.hourly_rate;
   const avatarUrl = artist.avatar_url || "/placeholder.svg";
@@ -122,7 +123,7 @@ const ArtistProfile = () => {
     image: avatarUrl,
     description: bio,
     address: { "@type": "PostalAddress", addressCountry: "IN" },
-    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: reviews.length || 1 } : undefined,
+    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: artist.review_count } : undefined,
     worksFor: { "@type": "Organization", name: studioName },
     offers: { "@type": "Offer", price: hourlyRate, priceCurrency: "INR" },
   };
@@ -184,7 +185,7 @@ const ArtistProfile = () => {
             <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-4">
               <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{studioName}</span>
               <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{experience}</span>
-              <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" />{rating}</span>
+              <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" />{artist.review_count > 0 ? rating.toFixed(1) : "New"}</span>
               <span className={`flex items-center gap-1 ${available ? "text-emerald-400" : "text-destructive"}`}>
                 <span className={`w-2 h-2 rounded-full ${available ? "bg-emerald-400" : "bg-destructive"} animate-pulse`} />
                 {available ? "Available now" : "Unavailable"}
