@@ -15,23 +15,30 @@ import { useDataSaver } from "@/hooks/useDataSaver";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import { usePublicArtists } from "@/hooks/usePublicArtists";
+import type { Database } from "@/integrations/supabase/types";
+
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+type FavoriteRow = Database["public"]["Tables"]["favorites"]["Row"];
+type ArtistRow = Database["public"]["Tables"]["artists"]["Row"];
+type ReelRow = Database["public"]["Tables"]["reels"]["Row"] & { artists: Pick<ArtistRow, "name" | "avatar_url"> | null };
+type DesignRow = Database["public"]["Tables"]["designs"]["Row"];
 
 const ProfilePage = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [dataSaver, setDataSaver] = useDataSaver();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [consent, setConsent] = useState<ConsentChoice | null>(() => readConsent());
 
   // Favorites state (merged in)
-  const [favorites, setFavorites] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteRow[]>([]);
   const [favoriteArtistIds, setFavoriteArtistIds] = useState<string[]>([]);
   const { data: publicArtists = [] } = usePublicArtists();
   const favArtists = useMemo(() => publicArtists.filter(artist => favoriteArtistIds.includes(artist.id)), [publicArtists, favoriteArtistIds]);
-  const [favReels, setFavReels] = useState<any[]>([]);
-  const [favDesigns, setFavDesigns] = useState<any[]>([]);
+  const [favReels, setFavReels] = useState<ReelRow[]>([]);
+  const [favDesigns, setFavDesigns] = useState<DesignRow[]>([]);
   const [favTab, setFavTab] = useState<"artists" | "reels" | "designs">("artists");
 
   useEffect(() => {
@@ -83,10 +90,10 @@ const ProfilePage = () => {
       const { data: urlData } = supabase.storage.from("reels-videos").getPublicUrl(path);
       const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
       await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
-      setProfile((prev: any) => ({ ...prev, avatar_url: avatarUrl }));
+      setProfile(prev => prev ? { ...prev, avatar_url: avatarUrl } : prev);
       toast.success("Profile picture updated!");
-    } catch (err: any) {
-      toast.error("Upload failed: " + err.message);
+    } catch (err) {
+      toast.error("Upload failed: " + (err instanceof Error ? err.message : String(err)));
     } finally {
       setUploading(false);
     }
