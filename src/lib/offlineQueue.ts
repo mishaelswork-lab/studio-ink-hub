@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export interface QueuedMessage {
   tempId: string;
-  consultationId: string;
+  conversationId: string;
   senderId: string;
   message: string;
   attempts: number;
@@ -11,7 +11,7 @@ export interface QueuedMessage {
   createdAt: number;
 }
 
-const KEY = "tart.offlineQueue.v1";
+const KEY = "tart.offlineQueue.v2";
 const MAX_ATTEMPTS = 8;
 type Listener = (queue: QueuedMessage[]) => void;
 const listeners = new Set<Listener>();
@@ -62,11 +62,11 @@ export const flushQueue = async () => {
     for (const item of q) {
       if (item.nextRetryAt > now) continue;
       const { data, error } = await supabase
-        .from("consultation_messages")
+        .from("messages")
         .insert({
-          consultation_id: item.consultationId,
+          conversation_id: item.conversationId,
           sender_id: item.senderId,
-          message: item.message,
+          body: item.message,
         })
         .select().single();
       q = read();

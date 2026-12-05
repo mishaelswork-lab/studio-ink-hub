@@ -1,0 +1,55 @@
+name: ArtSpace CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - "audit/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artspace-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-quality:
+    name: Web lint, tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check \
+            supabase/functions/admin-add-artist/index.ts \
+            supabase/functions/admin-artist-review-media/index.ts \
+            supabase/functions/artist-portfolio-media/index.ts \
+            supabase/functions/public-artist-discovery/index.ts \
+            supabase/functions/verify-admin/index.ts \
+            supabase/functions/create-razorpay-order/index.ts \
+            supabase/functions/verify-razorpay-payment/index.ts \
+            supabase/functions/delete-account/index.ts \
+            supabase/functions/ai-chat/index.ts \
+            supabase/functions/notify-new-message/index.ts
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build

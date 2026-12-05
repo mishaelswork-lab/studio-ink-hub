@@ -15,13 +15,14 @@ export default defineTool({
     const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    let q = supabase.from("artists").select("id, name, style, studio_name, studio_location, hourly_rate, bio, avatar_url").limit(limit ?? 20);
-    if (style) q = q.ilike("style", `%${style}%`);
+    const q = supabase.from("artists").select("id, name, styles, studio_name, city, hourly_rate, bio, state, og_state_rank").limit(limit ?? 20);
+    
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const artists = (data ?? []).filter(artist => !style || (artist.styles ?? []).some(s => s.toLowerCase().includes(style.toLowerCase())));
     return {
-      content: [{ type: "text", text: JSON.stringify(data) }],
-      structuredContent: { artists: data ?? [] },
+      content: [{ type: "text", text: JSON.stringify(artists) }],
+      structuredContent: { artists },
     };
   },
 });

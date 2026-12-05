@@ -9,92 +9,60 @@ function userClient(ctx: ToolContext) {
   });
 }
 
-const COVER_CHARGE_INR = 500;
-
 export default defineTool({
   name: "create_booking",
   title: "Create booking",
-  description:
-    "Create a tattoo or piercing booking for the signed-in user and initialize the ₹500 cover-charge Razorpay order. Returns the booking id plus a payment_intent the user completes at /booking to confirm.",
+  description: "Create a time-limited booking hold using the server-authoritative booking RPC, then initialize the configured Razorpay cover-charge order. The server calculates all prices and membership discounts.",
   inputSchema: {
     artist_id: z.string().uuid().describe("Artist to book with."),
-    service_type: z.enum(["tattoo", "piercing"]).describe("Service being booked."),
-    date: z.string().min(1).describe("Preferred date, e.g. 2026-08-14."),
-    time: z.string().min(1).describe("Preferred time slot, e.g. 3:00 PM."),
-    style: z.string().min(1).describe("Tattoo style or piercing type (e.g. 'Fine line', 'Helix')."),
-    placement: z.string().min(1).describe("Body placement, e.g. 'left forearm'."),
-    size: z.string().optional().describe("Approx size (Small/Medium/Large). Defaults to Medium."),
-    description: z.string().optional().describe("Any extra detail for the artist."),
-    customer_name: z.string().min(1).describe("Customer's full name."),
-    customer_phone: z.string().optional().describe("Contact phone number."),
+    starts_at: z.string().datetime({ offset: true }).describe("Appointment start timestamp with timezone, e.g. 2027-01-12T15:00:00+05:30."),
+    ends_at: z.string().datetime({ offset: true }).describe("Appointment end timestamp with timezone."),
+    service_type: z.enum(["tattoo", "piercing"]),
+    brief: z.string().min(10).max(4000).describe("Tattoo or piercing request details."),
+    placement: z.string().max(120).optional(),
+    size_description: z.string().max(80).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
-    if (!ctx.isAuthenticated())
-      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-
+    if (!ctx.isAuthenticated()) return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const sb = userClient(ctx);
-    const styleTagged = input.service_type === "piercing" ? `[Piercing] ${input.style}` : input.style;
+    const { data, error } = await sb.rpc("create_booking_hold", {
+      p_artist_id: input.artist_id,
+      p_starts_at: input.starts_at,
+      p_ends_at: input.ends_at,
+      p_service_type: input.service_type,
+      p_brief: input.brief,
+      p_placement: input.placement ?? "",
+      p_size_description: input.size_description ?? "",
+      p_idempotency_key: crypto.randomUUID(),
+    });
+    const hold = Array.isArray(data) ? data[0] : null;
+    if (error || !hold) return { content: [{ type: "text", text: error?.message ?? "Could not create booking hold" }], isError: true };
 
-    const { data: booking, error } = await sb
-      .from("bookings")
-      .insert({
-        customer_id: ctx.getUserId(),
-        artist_id: input.artist_id,
-        customer_name: input.customer_name,
-        customer_phone: input.customer_phone ?? null,
-        date: input.date,
-        time: input.time,
-        style: styleTagged,
-        placement: input.placement,
-        size: input.size ?? "Medium",
-        description: input.description ?? null,
-        status: "pending",
-        total_estimate: 0,
-      })
-      .select()
-      .maybeSingle();
-
-    if (error || !booking)
-      return { content: [{ type: "text", text: error?.message ?? "Failed to create booking" }], isError: true };
-
-    // Try to create a Razorpay order for the cover charge. Non-fatal if it fails.
     let paymentIntent: unknown = null;
     let paymentNote: string | null = null;
     try {
-      const resp = await fetch(`${process.env.SUPABASE_URL}/functions/v1/create-razorpay-order`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${ctx.getToken()}`,
-          apikey: process.env.SUPABASE_PUBLISHABLE_KEY!,
-        },
-        body: JSON.stringify({
-          amount: COVER_CHARGE_INR,
-          currency: "INR",
-          booking_id: booking.id,
-          payment_type: "cover_charge",
-        }),
+      const { data: intent, error: paymentError } = await sb.functions.invoke("create-razorpay-order", {
+        body: { booking_id: hold.booking_id, payment_type: "cover_charge" },
       });
-      const body = await resp.json();
-      if (resp.ok) paymentIntent = body;
-      else paymentNote = body?.error ?? `Razorpay order failed (HTTP ${resp.status})`;
+      if (paymentError) paymentNote = paymentError.message;
+      else paymentIntent = intent;
     } catch (e) {
-      paymentNote = (e as Error).message;
+      paymentNote = e instanceof Error ? e.message : "Payment order could not be initialized";
     }
 
     const summary = {
-      booking_id: booking.id,
-      status: booking.status,
-      service_type: input.service_type,
-      cover_charge_inr: COVER_CHARGE_INR,
+      booking_id: hold.booking_id,
+      design_request_id: hold.design_request_id,
+      status: hold.booking_status,
+      hold_expires_at: hold.hold_expires_at,
       payment_intent: paymentIntent,
       payment_note: paymentNote,
-      complete_payment_url: `/booking?resume=${booking.id}`,
+      cover_charge_inr: typeof (paymentIntent as { amount?: unknown } | null)?.amount === "number"
+        ? ((paymentIntent as { amount: number }).amount / 100)
+        : null,
+      complete_payment_url: `/booking?resume=${hold.booking_id}`,
     };
-    return {
-      content: [{ type: "text", text: JSON.stringify(summary) }],
-      structuredContent: summary,
-    };
+    return { content: [{ type: "text", text: JSON.stringify(summary) }], structuredContent: summary };
   },
 });

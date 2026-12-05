@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useFavorite } from "@/hooks/useFavorite";
 import { useBlock } from "@/hooks/useBlock";
+import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 import { ReportDialog } from "@/components/safety/ReportDialog";
 const CinematicGallery = lazy(() =>
   import("@/components/CinematicGallery").then(m => ({ default: m.CinematicGallery }))
@@ -15,7 +16,6 @@ const CinematicGallery = lazy(() =>
 import { shareLink } from "@/lib/share";
 import { SEO } from "@/lib/seo";
 import { toast } from "sonner";
-import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const ArtistProfile = () => {
   const { id } = useParams();
@@ -26,16 +26,18 @@ const ArtistProfile = () => {
   const [loading, setLoading] = useState(true);
   const { isFavorite, toggle: toggleFav, loading: favLoading } = useFavorite("artist", id);
   const [reportOpen, setReportOpen] = useState(false);
-  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.user_id);
+  const { isBlocked, toggle: toggleBlock, loading: blockLoading } = useBlock(dbArtist?.id);
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
     const fetchAll = async () => {
-      const [{ data: art }, { data: revs }, { data: certData }] = await Promise.all([
-        supabase.from("artists").select("*").eq("id", id).eq("application_status", "approved").eq("available", true).maybeSingle(),
+      const [{ data: mediaData, error: mediaError }, { data: revs }, { data: certData }] = await Promise.all([
+        supabase.functions.invoke("public-artist-discovery", { body: { artist_id: id } }),
         supabase.from("reviews").select("rating, comment, created_at").eq("artist_id", id).order("created_at", { ascending: false }).limit(10),
         supabase.from("artist_certifications").select("*").eq("artist_id", id).order("created_at", { ascending: false }),
       ]);
+      if (mediaError) toast.error("Could not load artist profile");
+      const art = !mediaError ? (mediaData?.artists || [])[0] || null : null;
       setDbArtist(art);
       setReviews(revs || []);
       setCerts(certData || []);
@@ -46,8 +48,8 @@ const ArtistProfile = () => {
     const channel = supabase
       .channel(`artist-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "artists", filter: `id=eq.${id}` }, (payload) => {
-        if ((payload.new as any).application_status !== "approved" || !(payload.new as any).available) setDbArtist(null);
-        else setDbArtist((prev: any) => ({ ...prev, ...(payload.new as object) }));
+        if ((payload.new as any).status !== "active" || !(payload.new as any).available) setDbArtist(null);
+        else setDbArtist((prev: any) => prev ? ({ ...prev, status: (payload.new as any).status, available: (payload.new as any).available }) : prev);
         const wasAvail = (payload.old as any)?.available;
         const isAvail = (payload.new as any)?.available;
         if (wasAvail !== isAvail) toast.info(isAvail ? "Artist is now available" : "Artist marked unavailable");
@@ -81,11 +83,12 @@ const ArtistProfile = () => {
   const specialty = artist.specialty;
   const studioName = artist.studio_name;
   const experience = `${artist.experience_years || 0} years`;
-  const rating = artist.rating;
+  const rating = Number(artist.rating || 0);
+  const reviewCount = Number(artist.reviewCount || 0);
   const bio = artist.bio;
   const hourlyRate = artist.hourly_rate;
   const avatarUrl = artist.avatar_url || "/placeholder.svg";
-  const portfolio: string[] = artist.portfolio_images || [];
+  const portfolio: string[] = artist.portfolio || [];
   const available = artist.available;
   const artistId = artist.id;
   const hasCerts = certs.length > 0;
@@ -99,7 +102,7 @@ const ArtistProfile = () => {
     image: avatarUrl,
     description: bio,
     address: { "@type": "PostalAddress", addressCountry: "IN" },
-    aggregateRating: rating ? { "@type": "AggregateRating", ratingValue: rating, reviewCount: reviews.length || 1 } : undefined,
+    aggregateRating: reviewCount > 0 ? { "@type": "AggregateRating", ratingValue: rating, reviewCount } : undefined,
     worksFor: { "@type": "Organization", name: studioName },
     offers: { "@type": "Offer", price: hourlyRate, priceCurrency: "INR" },
   };
@@ -132,7 +135,7 @@ const ArtistProfile = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-3xl md:text-4xl font-bold text-foreground">{name}</h1>
-                <ArtistOgBadge rank={(artist as typeof artist & { og_state_rank?: number | null }).og_state_rank} />
+                <ArtistOgBadge rank={artist.og_state_rank} />
                 {hasVerifiedCert && <span className="text-xs bg-gold/10 text-gold px-2 py-0.5 rounded-full font-medium">Certified</span>}
               </div>
               <div className="flex gap-1">

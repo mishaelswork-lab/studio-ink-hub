@@ -9,46 +9,50 @@
  * A "block" is either a Postgres error (permission denied / RLS violation) or
  * an empty result set — both mean no cross-user data leaked.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+// Live RLS suites require explicit disposable test credentials. Never use production credentials in CI.
+const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+);
+const testUrl = import.meta.env.VITE_SUPABASE_URL || "http://127.0.0.1:54321";
+const testKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "test-anon-key";
 
-const anon = createClient(url, key, { auth: { persistSession: false } });
+const anon = createClient(testUrl, testKey, { auth: { persistSession: false } });
 
 /** Tables that must never expose rows to an unauthenticated caller. */
 const PRIVATE_TABLES = [
   "profiles",
   "bookings",
-  "consultations",
-  "consultation_messages",
   "payments",
   "memberships",
   "favorites",
-  "referrals",
+  "artist_availability",
+  "availability_exceptions",
+  "artist_leads",
+  "content_reports",
+  "conversations",
+  "design_requests",
+  "instagram_connections",
+  "instagram_oauth_states",
+  "messages",
+  "saved_designs",
+  "user_blocks",
   "user_roles",
-  "booking_notifications",
   "push_subscriptions",
-  "design_reports",
-  "design_views",
   "admin_audit_log",
-  "change_audit_log",
   "consent_records",
-  "outreach_leads",
-  "featured_requests",
-  "perf_metrics",
-  "usage_events",
 ] as const;
 
 /** Tables that are intentionally world-readable (public catalogue content). */
-const PUBLIC_TABLES = ["artists", "reels", "daily_designs", "featured_artists", "artist_certifications", "reviews"] as const;
+const PUBLIC_TABLES = ["artists", "reels", "designs", "featured_artists", "artist_certifications", "reviews"] as const;
 
 const FAKE_ID = "00000000-0000-0000-0000-000000000001";
 
-describe("RLS: anonymous reads", () => {
+describe.skipIf(!integrationEnabled)("RLS: anonymous reads", () => {
   it("does not expose pending or rejected artist applications", async () => {
-    const { data, error } = await anon.from("artists").select("id, application_status").neq("application_status", "approved");
+    const { data, error } = await anon.from("artists").select("id, status").neq("status", "active");
     expect(error).toBeNull();
     expect(data ?? []).toHaveLength(0);
   });
@@ -67,7 +71,7 @@ describe("RLS: anonymous reads", () => {
   });
 });
 
-describe("RLS: anonymous writes", () => {
+describe.skipIf(!integrationEnabled)("RLS: anonymous writes", () => {
   it.each(PRIVATE_TABLES)("blocks anonymous INSERT on %s", async (table) => {
     const { error } = await anon
       .from(table as never)
@@ -101,9 +105,9 @@ describe("RLS: anonymous writes", () => {
   );
 });
 
-describe("RLS: cross-user access with a fabricated owner id", () => {
+describe.skipIf(!integrationEnabled)("RLS: cross-user access with a fabricated owner id", () => {
   it("cannot read another user's profile by user_id", async () => {
-    const { data, error } = await anon.from("profiles").select("*").eq("user_id", FAKE_ID);
+    const { data, error } = await anon.from("profiles").select("*").eq("id", FAKE_ID);
     if (!error) expect(data ?? []).toHaveLength(0);
   });
 
@@ -146,12 +150,12 @@ describe("RLS: cross-user access with a fabricated owner id", () => {
 const testEmail = process.env.TEST_USER_EMAIL as string | undefined;
 const testPassword = process.env.TEST_USER_PASSWORD as string | undefined;
 
-describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", () => {
+describe.skipIf(!integrationEnabled || !testEmail || !testPassword)("RLS: signed-in user tampering", () => {
   let authed: ReturnType<typeof createClient>;
   let userId: string;
 
   beforeAll(async () => {
-    const a = createClient(url, key, { auth: { persistSession: false } });
+    const a = createClient(testUrl, testKey, { auth: { persistSession: false } });
     const { data, error } = await a.auth.signInWithPassword({
       email: testEmail!,
       password: testPassword!,
@@ -159,16 +163,16 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
     expect(error).toBeNull();
     expect(data.session).toBeTruthy();
     userId = data.user!.id;
-    authed = createClient(url, key, {
+    authed = createClient(testUrl, testKey, {
       auth: { persistSession: false },
       global: { headers: { Authorization: `Bearer ${data.session!.access_token}` } },
     });
   });
 
-  it("cannot activate Premium membership directly (₹199 without paying)", async () => {
+  it("cannot activate lifetime membership directly (₹399 without paying)", async () => {
     const { error } = await authed
       .from("memberships")
-      .insert({ user_id: userId, plan: "premium", amount: 199, status: "active" } as never);
+      .insert({ user_id: userId, plan: "lifetime", amount: 399, status: "active", started_at: new Date().toISOString(), expires_at: null } as never);
     expect(error).not.toBeNull();
   });
 
@@ -176,7 +180,7 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
     const { error } = await authed
       .from("profiles")
       .update({ chat_count: 7 } as never)
-      .eq("user_id", userId);
+      .eq("id", userId);
     expect(error?.message ?? "").toContain("chat_count is managed by the system");
   });
 
@@ -185,20 +189,14 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
       .from("payments")
       .insert({
         customer_id: userId,
-        amount: 999999,
+        amount_minor: 99999900,
+        currency: "INR",
+        provider: "razorpay",
         payment_type: "membership",
-        status: "completed",
+        status: "captured",
       } as never);
     expect(error).not.toBeNull();
   });
 
-  it("cannot mark their own referral code as used", async () => {
-    const { data, error } = await authed
-      .from("referrals")
-      .update({ used: true } as never)
-      .eq("referrer_id", userId)
-      .select();
-    expect(error).toBeNull();
-    expect(data ?? []).toHaveLength(0);
-  });
+
 });

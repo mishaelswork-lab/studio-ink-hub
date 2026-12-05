@@ -18,11 +18,11 @@ export default defineTool({
   handler: async ({ limit }, ctx) => {
     if (!ctx.isAuthenticated()) return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const { data, error } = await userClient(ctx)
-      .from("consultations")
-      .select("*")
+      .from("conversations")
+      .select("id, customer_id, artist_id, design_request_id, created_at, design_requests(brief)")
       .order("created_at", { ascending: false })
       .limit(limit ?? 20);
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: { consultations: data ?? [] } };
+    return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: { conversations: data ?? [] } };
   },
 });

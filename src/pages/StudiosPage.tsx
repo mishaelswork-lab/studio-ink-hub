@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicArtists, artistStudios } from "@/hooks/usePublicArtists";
 import { Navbar } from "@/components/layout/Navbar";
 import { supabase } from "@/integrations/supabase/client";
-import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
 
 const StudiosPage = () => {
   const { data: artists = [] } = usePublicArtists();
@@ -16,11 +15,11 @@ const StudiosPage = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("featured_artists")
-        .select("id,priority,artists(id,name,avatar_url,specialty,studio_name,rating)")
+        .select("id,priority,artist_id")
         .eq("active", true)
         .order("priority", { ascending: false })
         .limit(6);
-      return (data || []).filter((f: any) => f.artists && artists.some(a => a.id === f.artists.id));
+      return (data || []).filter(f => artists.some(a => a.id === f.artist_id));
     },
   });
 
@@ -42,20 +41,20 @@ const StudiosPage = () => {
             </div>
             <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
               {featured.map((f: any) => {
-                const artistDetails = artists.find((artist) => artist.id === f.artists.id);
+                const artist = artists.find(a => a.id === f.artist_id);
+                if (!artist) return null;
                 return (
-                <Link key={f.id} to={`/artist/${f.artists.id}`} className="flex-shrink-0 w-56 bg-gradient-to-br from-gold/10 to-card border border-gold/30 rounded-xl p-4 hover:border-gold/50 transition-colors">
+                <Link key={f.id} to={`/artist/${artist.id}`} className="flex-shrink-0 w-56 bg-gradient-to-br from-gold/10 to-card border border-gold/30 rounded-xl p-4 hover:border-gold/50 transition-colors">
                   <div className="flex items-center gap-3 mb-2">
-                    <img src={f.artists.avatar_url || "https://via.placeholder.com/40"} alt={f.artists.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
+                    <img src={artist.avatar} alt={artist.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{f.artists.name}</p><ArtistOgBadge compact rank={artistDetails?.og_state_rank} /></div>
-                      <p className="text-gold text-xs truncate">{f.artists.specialty}</p>
+                      <div className="flex items-center gap-1.5 min-w-0"><p className="text-foreground text-sm font-medium truncate">{artist.name}</p><ArtistOgBadge compact rank={artist.og_state_rank} /></div>
+                      <p className="text-gold text-xs truncate">{artist.specialty}</p>
                     </div>
                   </div>
                   <span className="text-[10px] uppercase tracking-wider text-gold">Featured</span>
                 </Link>
-                );
-              })}
+              );})}
             </div>
           </section>
         )}

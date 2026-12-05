@@ -46,15 +46,6 @@ const AddArtistDialog = ({ onAdded }: { onAdded: () => void }) => {
       });
       if (res.error) throw new Error(res.error.message);
       if (res.data?.error) throw new Error(res.data.error);
-      // The existing account service creates a pending profile. Allocate its
-      // state through the existing admin RLS policy, without deploying a service.
-      const artistId = res.data?.artist?.id;
-      const stateResult = typeof artistId === "string"
-        ? await supabase.from("artists").update({ state: parsed.data.state }).eq("id", artistId).select("id").single()
-        : { error: new Error("Profile not returned") };
-      if (stateResult.error) {
-        toast.warning("Account created. The artist must choose their state in My Profile to complete OG allocation.");
-      }
       toast.success(`${parsed.data.name} can now sign in and complete their application`);
       setForm(emptyForm);
       setOpen(false);

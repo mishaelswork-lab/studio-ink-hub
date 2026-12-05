@@ -12,7 +12,7 @@ export default defineTool({
     const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await supabase.from("artists").select("*").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("artists").select("id,name,specialty,styles,studio_name,city,country,hourly_rate,bio,available,status,state,og_state_rank").eq("id", id).eq("status", "active").eq("available", true).maybeSingle();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
     if (!data) return { content: [{ type: "text", text: "Artist not found" }], isError: true };
     return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: { artist: data } };
