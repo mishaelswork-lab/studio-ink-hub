@@ -10,7 +10,7 @@
 - [ ] A3. Connect real Tart domain (blocked: needs Mishael's domain / DNS)
 
 ## Payments
-- [ ] B1. Payment reconciliation in progress: branch-only Edge Function changes now use canonical `payments` columns and `finalize_razorpay_payment`; live pricing verified as ₹49 booking cover, ₹395 lifetime membership, 10% member cover discount, ₹500/30-day featured boost. Not deployed or sandbox-tested. Owner action: regenerate lockfile, confirm Razorpay test credentials/secrets, then run sandbox scenarios. Never run a real transaction without explicit approval.
+- [ ] B1. Payment reconciliation in progress: branch-only Edge Function changes now use canonical `payments` columns and `finalize_razorpay_payment`; live pricing verified as ₹49 booking cover, ₹399 lifetime membership, 10% member cover discount, ₹499/30-day featured boost. Not deployed or sandbox-tested. The dependency lockfile has now been regenerated; CI, Razorpay test credentials/secrets, and sandbox scenarios remain to be verified. Never run a real transaction without explicit approval.
 - [x] B2. iOS gating re-verified: membership banner + boost card hidden via canSellDigitalGoods()
 - [x] B3. Server-side pricing now authoritative (RBI-friendly: no client-chosen amounts)
 
@@ -45,4 +45,4 @@
 - [ ] G1. Capacitor packaging, permissions, screenshots, age ratings (deferred until web launch done)
 
 ## Immediate owner action
-- [ ] Regenerate `package-lock.json` locally with `npm install`, then commit and push to `audit/launch-readiness-2026-11-27`. CI is currently blocked at `npm ci`; lint, tests and build have not run on the branch.
+- [ ] Re-run CI against the regenerated lockfile; the prior run failed at `npm ci` before lint/tests/build.\n- [ ] Reconcile this audit branch with the 8 newer commits on `main` before merge.\n- [ ] Deploy and test the reviewed artist/admin media Edge Functions only after final code review and explicit deployment authorization.
