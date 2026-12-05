@@ -4,7 +4,7 @@
   "path": "/functions/v1/mcp",
   "auth": {
     "type": "oauth",
-    "issuer": "https://ccfbfcbgljivdkqsayes.supabase.co/auth/v1",
+    "issuer": "https://ufvabnxcpxhusbdgunmb.supabase.co/auth/v1",
     "accepted_audiences": [
       "authenticated"
     ]
@@ -116,7 +116,7 @@
       {
         "name": "create_booking",
         "title": "Create booking",
-        "description": "Create a tattoo or piercing booking for the signed-in user and initialize the ₹500 cover-charge Razorpay order. Returns the booking id plus a payment_intent the user completes at /booking to confirm.",
+        "description": "Create a booking hold using the server-authoritative RPC and initialize the configured Razorpay cover-charge order.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -129,93 +129,46 @@
             "artist_id": {
               "type": "string",
               "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "description": "Artist to book with."
+            },
+            "starts_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Appointment start timestamp with timezone."
+            },
+            "ends_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Appointment end timestamp with timezone."
             },
             "service_type": {
               "type": "string",
               "enum": [
                 "tattoo",
                 "piercing"
-              ],
-              "description": "Service being booked."
+              ]
             },
-            "date": {
+            "brief": {
               "type": "string",
-              "minLength": 1,
-              "description": "Preferred date, e.g. 2026-08-14."
-            },
-            "time": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Preferred time slot, e.g. 3:00 PM."
-            },
-            "style": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Tattoo style or piercing type (e.g. 'Fine line', 'Helix')."
+              "minLength": 10,
+              "maxLength": 4000,
+              "description": "Tattoo or piercing request details."
             },
             "placement": {
               "type": "string",
-              "minLength": 1,
-              "description": "Body placement, e.g. 'left forearm'."
+              "maxLength": 120
             },
-            "size": {
-              "description": "Approx size (Small/Medium/Large). Defaults to Medium.",
-              "type": "string"
-            },
-            "description": {
-              "description": "Any extra detail for the artist.",
-              "type": "string"
-            },
-            "customer_name": {
+            "size_description": {
               "type": "string",
-              "minLength": 1,
-              "description": "Customer's full name."
-            },
-            "customer_phone": {
-              "description": "Contact phone number.",
-              "type": "string"
+              "maxLength": 80
             }
           },
           "required": [
             "artist_id",
+            "starts_at",
+            "ends_at",
             "service_type",
-            "date",
-            "time",
-            "style",
-            "placement",
-            "customer_name"
-          ]
-        },
-        "outputSchema": null
-      },
-      {
-        "name": "cancel_booking",
-        "title": "Cancel booking",
-        "description": "Cancel one of the signed-in user's bookings. Sets status to 'cancelled'. Optionally records a reason in the description.",
-        "annotations": {
-          "readOnlyHint": false,
-          "destructiveHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "$schema": "http://json-schema.org/draft-07/schema#",
-          "type": "object",
-          "properties": {
-            "booking_id": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Booking to cancel."
-            },
-            "reason": {
-              "description": "Optional cancellation reason (appended to description).",
-              "type": "string"
-            }
-          },
-          "required": [
-            "booking_id"
+            "brief"
           ]
         },
         "outputSchema": null
