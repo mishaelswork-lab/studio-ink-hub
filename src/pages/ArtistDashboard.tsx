@@ -96,7 +96,7 @@ const ArtistDashboard = () => {
     if (!artistProfile || !user) return;
     const fetchData = async () => {
       const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes, portfolioRes, availabilityRes] = await Promise.all([
-        supabase.from("bookings").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
+        supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "completed"),
         supabase.from("consultations").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
@@ -205,7 +205,7 @@ const ArtistDashboard = () => {
   const handlePortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !artistProfile) return;
-    if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Only JPG, PNG or WEBP images are supported"); return; }\n    if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
 
     const { uploadMedia } = await import("@/lib/mediaUpload");
     let path: string;
@@ -538,7 +538,7 @@ const ArtistDashboard = () => {
                     <p className="text-foreground text-sm capitalize">{p.payment_type.replace("_", " ")}</p>
                     <p className="text-muted-foreground text-xs">{new Date(p.created_at).toLocaleDateString()}</p>
                   </div>
-                  <span className="text-gold font-medium">₹{p.amount}</span>
+                  <span className="text-gold font-medium">₹{((p.amount_minor || 0) / 100).toLocaleString()}</span>
                 </div>
               ))}
             </div>
