@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Loader2, CheckCircle2, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +24,7 @@ type FeaturedPlacement = { active: boolean; expires_at: string };
 
 export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { settings } = usePlatformSettings();
   const boostPrice = settings.pricing.featured_boost_price;
   const boostDays = settings.pricing.featured_boost_days;
@@ -110,6 +112,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
               if (!placement) {
                 throw new Error("Payment verified, but the featured placement is not yet visible. Contact support; do not pay again.");
               }
+              await queryClient.invalidateQueries({ queryKey: ["public-artists"] });
               toast.success("Payment verified — your featured boost is active!");
               resolve();
             } catch (error) {
