@@ -9,7 +9,7 @@
  * A "block" is either a Postgres error (permission denied / RLS violation) or
  * an empty result set — both mean no cross-user data leaked.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // Live RLS suites require explicit disposable test credentials. Never use production credentials in CI.
 const integrationEnabled = process.env.SUPABASE_INTEGRATION_TESTS === "true" && Boolean(
@@ -30,29 +30,32 @@ const PRIVATE_TABLES = [
   "payments",
   "memberships",
   "favorites",
-  "referrals",
-  "user_roles",
-  "booking_notifications",
-  "push_subscriptions",
-  "design_reports",
-  "design_views",
-  "admin_audit_log",
+  "artist_availability",
+  "availability_exceptions",
+  "artist_leads",
+  "content_reports",
+  "conversations",
+  "design_requests",
+  "instagram_connections",
+  "instagram_oauth_states",
+  "messages",
+  "saved_designs",
+  "user_blocks",
+    "user_roles",
+    "push_subscriptions",
+      "admin_audit_log",
   "change_audit_log",
   "consent_records",
-  "outreach_leads",
-  "featured_requests",
-  "perf_metrics",
-  "usage_events",
-] as const;
+        ] as const;
 
 /** Tables that are intentionally world-readable (public catalogue content). */
-const PUBLIC_TABLES = ["artists", "reels", "daily_designs", "featured_artists", "artist_certifications", "reviews"] as const;
+const PUBLIC_TABLES = ["artists", "reels", "designs", "featured_artists", "artist_certifications", "reviews"] as const;
 
 const FAKE_ID = "00000000-0000-0000-0000-000000000001";
 
 describe.skipIf(!integrationEnabled)("RLS: anonymous reads", () => {
   it("does not expose pending or rejected artist applications", async () => {
-    const { data, error } = await anon.from("artists").select("id, application_status").neq("application_status", "approved");
+    const { data, error } = await anon.from("artists").select("id, status").neq("status", "active");
     expect(error).toBeNull();
     expect(data ?? []).toHaveLength(0);
   });
@@ -150,12 +153,12 @@ describe.skipIf(!integrationEnabled)("RLS: cross-user access with a fabricated o
 const testEmail = process.env.TEST_USER_EMAIL as string | undefined;
 const testPassword = process.env.TEST_USER_PASSWORD as string | undefined;
 
-describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", () => {
+describe.skipIf(!integrationEnabled || !testEmail || !testPassword)("RLS: signed-in user tampering", () => {
   let authed: ReturnType<typeof createClient>;
   let userId: string;
 
   beforeAll(async () => {
-    const a = createClient(url, key, { auth: { persistSession: false } });
+    const a = createClient(testUrl, testKey, { auth: { persistSession: false } });
     const { data, error } = await a.auth.signInWithPassword({
       email: testEmail!,
       password: testPassword!,
@@ -169,10 +172,10 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
     });
   });
 
-  it("cannot activate Premium membership directly (₹199 without paying)", async () => {
+  it("cannot activate lifetime membership directly (₹399 without paying)", async () => {
     const { error } = await authed
       .from("memberships")
-      .insert({ user_id: userId, plan: "premium", amount: 199, status: "active" } as never);
+      .insert({ user_id: userId, plan: "premium", amount: 399, status: "active" } as never);
     expect(error).not.toBeNull();
   });
 
@@ -189,20 +192,14 @@ describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", ()
       .from("payments")
       .insert({
         customer_id: userId,
-        amount: 999999,
+        amount_minor: 99999900,
+        currency: "INR",
+        provider: "razorpay",
         payment_type: "membership",
-        status: "completed",
+        status: "captured",
       } as never);
     expect(error).not.toBeNull();
   });
 
-  it("cannot mark their own referral code as used", async () => {
-    const { data, error } = await authed
-      .from("referrals")
-      .update({ used: true } as never)
-      .eq("referrer_id", userId)
-      .select();
-    expect(error).toBeNull();
-    expect(data ?? []).toHaveLength(0);
-  });
+
 });
