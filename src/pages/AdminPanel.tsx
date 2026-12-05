@@ -296,11 +296,11 @@ const AdminPanel = () => {
     if (action === "remove") {
       const reason = adminNote[r.id] || "Removed after content report review";
       if (r.content_type === "reel") {
-        const { error } = await supabase.rpc("admin_remove_reel", {
+        const { data, error } = await supabase.rpc("admin_remove_reel", {
           p_reel_id: r.content_id,
           p_reason: reason,
         });
-        if (error) { toast.error(error.message || "Could not remove reported reel"); return; }
+        if (error || data !== true) { toast.error(error?.message || "Could not remove reported reel"); return; }
         toast.success("Reported reel removed from public moderation");
       } else if (r.content_type === "design") {
         const { data, error } = await supabase.rpc("admin_set_design_visibility", {
