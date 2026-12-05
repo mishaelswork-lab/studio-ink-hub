@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Users, CalendarDays, BarChart3, Settings, LogOut, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -84,7 +84,7 @@ const AdminPanel = () => {
     })();
   }, [session]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!serverAdmin) return;
     const [artistsRes, bookingsRes, reelsRes, paymentsRes, flaggedRes, auditRes, fArtRes, ugcRes] = await Promise.all([
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
@@ -139,9 +139,9 @@ const AdminPanel = () => {
       setReviewMedia({});
       setPendingPortfolioMedia({});
     }
-  };
+  }, [serverAdmin]);
 
-  useEffect(() => { if (serverAdmin) fetchData(); }, [serverAdmin]);
+  useEffect(() => { if (serverAdmin) void fetchData(); }, [serverAdmin, fetchData]);
 
   if (serverAdmin === false) {
     return (
