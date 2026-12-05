@@ -45,7 +45,8 @@ jobs:
             supabase/functions/create-razorpay-order/index.ts \
             supabase/functions/verify-razorpay-payment/index.ts \
             supabase/functions/delete-account/index.ts \
-            supabase/functions/ai-chat/index.ts
+            supabase/functions/ai-chat/index.ts \
+            supabase/functions/notify-new-message/index.ts
       - name: Lint
         run: npm run lint
       - name: Unit tests
