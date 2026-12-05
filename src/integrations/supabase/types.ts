@@ -1351,6 +1351,10 @@ export type Database = {
         Args: { p_available: boolean }
         Returns: boolean
       }
+      artist_set_state: {
+        Args: { p_state: string }
+        Returns: { state: string; og_state_rank: number }[]
+      }
       artist_update_own_profile: {
         Args: {
           p_avatar_url?: string
