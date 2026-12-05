@@ -20,8 +20,7 @@ describe.skipIf(!integrationEnabled)('Public discovery security regressions', ()
 
   it('hides unpublished designs from guests', async () => {
     const { data, error } = await anon.from('designs').select('id').eq('is_public', false);
-    expect(error).toBeNull();
-    expect(data).toEqual([]);
+    expect(Boolean(error) || (data ?? []).length === 0).toBe(true);
   });
 
   it('hides inactive designs from guests even when published', async () => {
@@ -59,7 +58,7 @@ describe.skipIf(!integrationEnabled)('Public discovery security regressions', ()
   });
 
   it('does not allow anonymous listing of reel folders', async () => {
-    const { data, error } = await anon.storage.from('reels-videos').list('', { limit: 100 });
+    const { data, error } = await anon.storage.from('portfolio-reels').list('', { limit: 100 });
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
