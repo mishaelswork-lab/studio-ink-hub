@@ -440,7 +440,7 @@ const ArtistProfileEditor = () => {
             </Button>
           ) : (
             <Button variant="gold" className="flex-1" disabled={saving || uploading || !hasEnoughPhotosForReview} onClick={handleSubmitForReview}>
-              {saving ? "Saving…" : applicationStatus === "suspended" ? "Save & resubmit" : hasEnoughPhotosForReview ? "Save for review" : `Add ${remainingForReview} more photo${remainingForReview > 1 ? "s" : ""}`}
+              {saving ? "Saving…" : applicationStatus === "suspended" ? (hasEnoughPhotosForReview ? "Save & resubmit" : `Add ${remainingForReview} more photo${remainingForReview > 1 ? "s" : ""}`) : hasEnoughPhotosForReview ? "Save for review" : `Add ${remainingForReview} more photo${remainingForReview > 1 ? "s" : ""}`}
             </Button>
           )}
           <Button variant="outline" className="flex-1" disabled={saving || uploading} onClick={() => handleSave(false)}>
