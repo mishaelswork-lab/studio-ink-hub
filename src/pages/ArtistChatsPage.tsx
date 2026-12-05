@@ -7,12 +7,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { SEO } from "@/lib/seo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import type { Database } from "@/integrations/supabase/types";
+
+type DesignRequestRow = Database["public"]["Tables"]["design_requests"]["Row"];
+type ConversationRow = Database["public"]["Tables"]["conversations"]["Row"];
+type ArtistChat = ConversationRow & { design_requests: Pick<DesignRequestRow, "brief"> | null; peer_name: string };
 
 const PAGE = 15;
 
 const ArtistChatsPage = () => {
   const { user } = useAuth();
-  const [chats, setChats] = useState<any[]>([]);
+  const [chats, setChats] = useState<ArtistChat[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
