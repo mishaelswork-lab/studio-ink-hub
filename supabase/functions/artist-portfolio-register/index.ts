@@ -1,4 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { adminClient, guardCors, requireUser } from "../_shared/guard.ts";
 
 const json = (body: unknown, status = 200) =>
