@@ -1,11 +1,12 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
-import { Users, CalendarDays, BarChart3, Settings, LogOut, Star, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap, Flag } from "lucide-react";
+import { Users, CalendarDays, BarChart3, Settings, LogOut, Star, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { Textarea } from "@/components/ui/textarea";
 const AddArtistDialog = lazy(() => import("@/components/admin/AddArtistDialog"));
 const PerfMetricsPanel = lazy(() => import("@/components/admin/PerfMetricsPanel"));
@@ -20,7 +21,6 @@ const adminTabs = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "reels", label: "Reels", icon: Film },
   { id: "moderation", label: "Moderation", icon: Shield },
-  { id: "reports", label: "Design Reports", icon: Flag },
   { id: "designs", label: "Discovery Designs", icon: Sparkles },
   { id: "ugc", label: "Content Reports", icon: Shield },
   { id: "featured", label: "Featured", icon: Sparkles },
@@ -32,23 +32,35 @@ const adminTabs = [
 
 type AdminTab = typeof adminTabs[number]["id"];
 
+type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type ArtistRow = TableRow<"artists">;
+type BookingWithRelations = TableRow<"bookings"> & {
+  artists: Pick<ArtistRow, "name"> | null;
+  design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
+};
+type ReelWithArtist = TableRow<"reels"> & { artists: Pick<ArtistRow, "name"> | null };
+type FeaturedArtistWithArtist = TableRow<"featured_artists"> & {
+  artists: Pick<ArtistRow, "name" | "avatar_url" | "specialty"> | null;
+};
+type ContentReportRow = TableRow<"content_reports">;
+type AuditLogRow = TableRow<"admin_audit_log">;
+type ReviewMediaItem = { id: string; url: string; approved: boolean };
+
 
 // AddArtistDialog moved to its own lazy chunk for smaller initial admin bundle.
 
 const AdminPanel = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const { signOut, user, roles } = useAuth();
-  const [dbArtists, setDbArtists] = useState<any[]>([]);
-  const [dbBookings, setDbBookings] = useState<any[]>([]);
-  const [dbReels, setDbReels] = useState<any[]>([]);
-  const [dbPayments, setDbPayments] = useState<any[]>([]);
-  const [flaggedReels, setFlaggedReels] = useState<any[]>([]);
-  const [designReports, setDesignReports] = useState<any[]>([]);
-  const [contentReports, setContentReports] = useState<any[]>([]);
-  const [auditLog, setAuditLog] = useState<any[]>([]);
-  const [changeLog, setChangeLog] = useState<any[]>([]);
-  const [featuredRequests, setFeaturedRequests] = useState<any[]>([]);
-  const [featuredArtists, setFeaturedArtists] = useState<any[]>([]);
+  const [dbArtists, setDbArtists] = useState<ArtistRow[]>([]);
+  const [dbBookings, setDbBookings] = useState<BookingWithRelations[]>([]);
+  const [dbReels, setDbReels] = useState<TableRow<"reels">[]>([]);
+  const [dbPayments, setDbPayments] = useState<TableRow<"payments">[]>([]);
+  const [flaggedReels, setFlaggedReels] = useState<ReelWithArtist[]>([]);
+  const [contentReports, setContentReports] = useState<ContentReportRow[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditLogRow[]>([]);
+  const [featuredArtists, setFeaturedArtists] = useState<FeaturedArtistWithArtist[]>([]);
+  const [reviewMedia, setReviewMedia] = useState<Record<string, ReviewMediaItem[]>>({});
   const [adminNote, setAdminNote] = useState<Record<string, string>>({});
   const [rejectDialog, setRejectDialog] = useState<{ id: string; caption: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -66,7 +78,7 @@ const AdminPanel = () => {
       const { data, error } = await supabase.functions.invoke("verify-admin", {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      const ok = !error && (data as any)?.isAdmin === true;
+      const ok = !error && (data as { isAdmin?: boolean } | null)?.isAdmin === true;
       setServerAdmin(ok);
       if (!ok) toast.error("Admin access denied");
     })();
@@ -74,30 +86,41 @@ const AdminPanel = () => {
 
   const fetchData = async () => {
     if (!serverAdmin) return;
-    const [artistsRes, bookingsRes, reelsRes, paymentsRes, flaggedRes, auditRes, fReqRes, fArtRes, reportsRes, changeRes, ugcRes] = await Promise.all([
+    const [artistsRes, bookingsRes, reelsRes, paymentsRes, flaggedRes, auditRes, fArtRes, ugcRes] = await Promise.all([
       supabase.from("artists").select("*").order("created_at", { ascending: false }),
-      supabase.from("bookings").select("*").order("created_at", { ascending: false }),
+      supabase.from("bookings").select("*, artists(name), design_requests(brief, placement, size_description)").order("created_at", { ascending: false }),
       supabase.from("reels").select("*").order("created_at", { ascending: false }),
-      supabase.from("payments").select("*").eq("status", "completed"),
+      supabase.from("payments").select("*").eq("status", "captured"),
       supabase.from("reels").select("*, artists(name)").in("moderation_status", ["flagged", "pending"]).order("created_at", { ascending: false }),
       supabase.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("featured_requests").select("*, artists(name, avatar_url, specialty)").order("created_at", { ascending: false }),
       supabase.from("featured_artists").select("*, artists(name, avatar_url, specialty)").order("priority", { ascending: false }),
-      supabase.from("design_reports").select("*, daily_designs(image_url, thumb_url, source_url, description)").order("created_at", { ascending: false }).limit(200),
-      supabase.from("change_audit_log").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("content_reports").select("*").order("created_at", { ascending: false }).limit(200),
     ]);
-    setDbArtists(artistsRes.data || []);
-    setDbBookings(bookingsRes.data || []);
-    setDbReels(reelsRes.data || []);
-    setDbPayments(paymentsRes.data || []);
-    setFlaggedReels(flaggedRes.data || []);
-    setAuditLog(auditRes.data || []);
-    setFeaturedRequests(fReqRes.data || []);
-    setFeaturedArtists(fArtRes.data || []);
-    setDesignReports(reportsRes.data || []);
-    setChangeLog(changeRes.data || []);
-    setContentReports(ugcRes.data || []);
+    setDbArtists((artistsRes.data || []) as ArtistRow[]);
+    setDbBookings((bookingsRes.data || []) as BookingWithRelations[]);
+    setDbReels((reelsRes.data || []) as TableRow<"reels">[]);
+    setDbPayments((paymentsRes.data || []) as TableRow<"payments">[]);
+    setFlaggedReels((flaggedRes.data || []) as ReelWithArtist[]);
+    setAuditLog((auditRes.data || []) as AuditLogRow[]);
+    setFeaturedArtists((fArtRes.data || []) as FeaturedArtistWithArtist[]);
+    setContentReports((ugcRes.data || []) as ContentReportRow[]);
+
+    const reviewIds = (artistsRes.data || [])
+      .filter(artist => artist.status === "pending" || artist.status === "suspended")
+      .map(artist => artist.id);
+    if (reviewIds.length) {
+      const { data: mediaData, error: mediaError } = await supabase.functions.invoke("admin-artist-review-media", {
+        body: { artist_ids: reviewIds },
+      });
+      if (mediaError) {
+        setReviewMedia({});
+        toast.error("Artist review media is unavailable until the admin media function is deployed");
+      } else {
+        setReviewMedia((mediaData?.portfolios || {}) as Record<string, ReviewMediaItem[]>);
+      }
+    } else {
+      setReviewMedia({});
+    }
   };
 
   useEffect(() => { if (serverAdmin) fetchData(); }, [serverAdmin]);
@@ -114,9 +137,9 @@ const AdminPanel = () => {
     );
   }
 
-  const totalRevenue = dbPayments.reduce((sum, p) => sum + p.amount, 0);
-  const pendingCount = dbBookings.filter(b => b.status === "pending").length;
-  const artistApplications = dbArtists.filter(a => a.application_status !== "approved");
+  const totalRevenue = dbPayments.reduce((sum, payment) => sum + payment.amount_minor / 100, 0);
+  const pendingCount = dbBookings.filter(booking => ["held", "awaiting_payment", "pending"].includes(booking.status)).length;
+  const artistApplications = dbArtists.filter(artist => artist.status === "pending" || artist.status === "suspended");
 
   const writeAudit = async (action: string, target_type: string, target_id: string, reason?: string, metadata?: any) => {
     if (!user) return;
