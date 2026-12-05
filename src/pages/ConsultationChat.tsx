@@ -9,6 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { enqueueMessage, subscribeQueue, removeFromQueue, type QueuedMessage } from "@/lib/offlineQueue";
 import ReportDialog from "@/components/safety/ReportDialog";
+import type { Database } from "@/integrations/supabase/types";
+
+type ConversationRow = Database["public"]["Tables"]["conversations"]["Row"];
+type ConversationWithBrief = ConversationRow & { design_requests: Pick<Database["public"]["Tables"]["design_requests"]["Row"], "brief"> | null };
 
 type DeliveryStatus = "queued" | "sending" | "sent" | "read" | "failed";
 
@@ -27,7 +31,7 @@ const ConsultationChat = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [conversation, setConversation] = useState<any>(null);
+  const [conversation, setConversation] = useState<ConversationWithBrief | null>(null);
   const [otherParty, setOtherParty] = useState<{ name: string }>({ name: "User" });
   const [blockedByMe, setBlockedByMe] = useState(false);
   const [blockedByPeer, setBlockedByPeer] = useState(false);
