@@ -669,10 +669,14 @@ const AdminPanel = () => {
                     {r.status === "pending" && (
                       <div className="mt-3 space-y-2">
                         <Textarea value={adminNote[r.id] || ""} onChange={(e) => setAdminNote(p => ({ ...p, [r.id]: e.target.value }))} placeholder="Internal note (optional)" className="bg-secondary border-border min-h-[50px] text-sm" />
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => handleContentReport(r, "remove")}>
-                            <Trash2 className="w-3.5 h-3.5" /> Take down
-                          </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(r.content_type === "reel" || r.content_type === "design") ? (
+                            <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => handleContentReport(r, "remove")}>
+                              <Trash2 className="w-3.5 h-3.5" /> Take down
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Manual review required for this report type.</span>
+                          )}
                           <Button size="sm" variant="outline" className="gap-1" onClick={() => handleContentReport(r, "dismiss")}>
                             <X className="w-3.5 h-3.5" /> Dismiss
                           </Button>
