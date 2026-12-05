@@ -13,6 +13,8 @@ DECLARE
   v_artist_user_id uuid;
   v_design_request_id uuid;
   v_conversation_id uuid;
+  v_is_member boolean := false;
+  v_chat_count integer := 0;
 BEGIN
   IF v_customer_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -35,6 +37,23 @@ BEGIN
     RAISE EXCEPTION 'This conversation is not available' USING ERRCODE = '42501';
   END IF;
 
+  SELECT EXISTS (
+    SELECT 1 FROM public.memberships m
+    WHERE m.user_id = v_customer_id
+      AND m.status = 'active'
+      AND (m.expires_at IS NULL OR m.expires_at >= now())
+  ) INTO v_is_member;
+
+  IF NOT v_is_member THEN
+    SELECT COALESCE(p.chat_count, 0) INTO v_chat_count
+    FROM public.profiles p
+    WHERE p.user_id = v_customer_id
+    FOR UPDATE;
+    IF COALESCE(v_chat_count, 0) >= 3 THEN
+      RAISE EXCEPTION 'Free consultation limit reached' USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
   INSERT INTO public.design_requests(customer_id, artist_id, brief, reference_images)
   VALUES (v_customer_id, p_artist_id, trim(p_brief), '[]'::jsonb)
   RETURNING id INTO v_design_request_id;
@@ -42,6 +61,10 @@ BEGIN
   INSERT INTO public.conversations(customer_id, artist_id, design_request_id)
   VALUES (v_customer_id, p_artist_id, v_design_request_id)
   RETURNING id INTO v_conversation_id;
+
+  IF NOT v_is_member THEN
+    UPDATE public.profiles SET chat_count = COALESCE(chat_count, 0) + 1 WHERE user_id = v_customer_id;
+  END IF;
 
   RETURN v_conversation_id;
 END;
