@@ -47,7 +47,7 @@ const InstagramImportDialog = ({ type }: { type: "reel" | "photo" }) => (
     variant="outline"
     size="sm"
     className="gap-1 border-border text-foreground"
-    onClick={() => toast.info(`Instagram ${type} migration is coming soon. Upload original photo files directly for now.`)}
+    onClick={() => toast.info(type === "photo" ? "Instagram photo import is coming soon. Upload the original image file for now." : "Instagram reel import and video uploads are coming soon.")}
   >
     <Instagram className="w-4 h-4" /> Instagram import coming soon
   </Button>
