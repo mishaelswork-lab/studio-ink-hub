@@ -1,0 +1,55 @@
+name: Native dependency bootstrap
+
+on:
+  push:
+    branches:
+      - native-release-foundation-2026-12-06-rebased
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/native-dependency-bootstrap.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: native-dependency-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  lock-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout native release branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-release-foundation-2026-12-06-rebased
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Generate synchronized npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install exact lockfile dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify production web build
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Commit lockfile if changed
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: synchronize Capacitor npm lockfile"
+            git push origin HEAD:native-release-foundation-2026-12-06-rebased
+          fi
