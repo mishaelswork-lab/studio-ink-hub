@@ -16,32 +16,37 @@ const StartConsultation = () => {
   const navigate = useNavigate();
   const [artist, setArtist] = useState<any>(null);
   const [description, setDescription] = useState("");
-  const [images, setImages] = useState<string[]>([]);
+  const [referenceFiles, setReferenceFiles] = useState<Array<{ file: File; preview: string }>>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { canChat, chatsRemaining, incrementChatCount, isMember } = useMembership();
 
   useEffect(() => {
-    supabase.from("artists").select("*").eq("id", artistId!).maybeSingle().then(({ data }) => setArtist(data));
+    supabase.from("artists").select("*").eq("id", artistId!).eq("status", "active").eq("available", true).maybeSingle().then(({ data }) => setArtist(data));
   }, [artistId]);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || !user) return;
-    setUploading(true);
-    const newUrls: string[] = [];
-    for (const file of Array.from(files).slice(0, 3)) {
-      if (file.size > 5 * 1024 * 1024) continue;
-      const path = `ref-${user.id}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "")}`;
-      const { error } = await supabase.storage.from("consultation-media").upload(path, file);
-      if (!error) {
-        const { data } = await supabase.storage.from("consultation-media").createSignedUrl(path, 60 * 60 * 24 * 7);
-        if (data?.signedUrl) newUrls.push(data.signedUrl);
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = "";
+    const available = Math.max(0, 3 - referenceFiles.length);
+    const accepted: Array<{ file: File; preview: string }> = [];
+    for (const file of selected.slice(0, available)) {
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        toast.error("Use JPG, PNG, WebP or GIF images");
+        continue;
       }
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Each reference image must be 5MB or smaller");
+        continue;
+      }
+      accepted.push({ file, preview: URL.createObjectURL(file) });
     }
-    setImages(prev => [...prev, ...newUrls]);
-    setUploading(false);
+    setReferenceFiles(prev => [...prev, ...accepted]);
   };
+
+  useEffect(() => () => {
+    referenceFiles.forEach(item => URL.revokeObjectURL(item.preview));
+  }, [referenceFiles]);
 
   const handleSubmit = async () => {
     if (!user || !artistId || !description.trim()) {
@@ -61,14 +66,38 @@ const StartConsultation = () => {
       customer_id: user.id,
       artist_id: artistUserId,
       design_description: description.trim(),
-      reference_images: images,
+      reference_images: [],
     }).select().single();
 
     if (error) { toast.error("Failed to start consultation"); setSubmitting(false); return; }
 
+    let uploadedCount = 0;
+    for (const item of referenceFiles) {
+      const extension = item.file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = data.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await supabase.storage.from("consultation-media").upload(path, item.file, {
+        contentType: item.file.type,
+        upsert: false,
+      });
+      if (uploadError) {
+        toast.error("Consultation started, but one reference image could not be uploaded");
+        continue;
+      }
+      const { error: messageError } = await supabase.from("consultation_messages").insert({
+        consultation_id: data.id,
+        sender_id: user.id,
+        image_url: path,
+      });
+      if (messageError) {
+        toast.error("Consultation started, but a reference image could not be attached");
+        continue;
+      }
+      uploadedCount += 1;
+    }
+
     await incrementChatCount();
-    toast.success("Consultation started!");
-    navigate(`/consultation/${data.id}`);
+    toast.success(uploadedCount === referenceFiles.length ? "Consultation started!" : "Consultation started; some reference images need to be resent.");
+    navigate("/consultation/" + data.id);
   };
 
   if (!artist) {
@@ -130,10 +159,10 @@ const StartConsultation = () => {
               <div>
                 <label className="text-sm text-muted-foreground mb-1.5 block">Reference images (optional, max 3)</label>
                 <div className="flex gap-2 flex-wrap">
-                  {images.map((img, i) => (
-                    <img key={i} src={img} alt="ref" className="w-20 h-20 rounded-lg object-cover border border-border" />
+                  {referenceFiles.map((item, i) => (
+                    <img key={i} src={item.preview} alt="ref" className="w-20 h-20 rounded-lg object-cover border border-border" />
                   ))}
-                  {images.length < 3 && (
+                  {referenceFiles.length < 3 && (
                     <label className="w-20 h-20 rounded-lg border-2 border-dashed border-border flex items-center justify-center cursor-pointer hover:border-gold/30 transition-colors">
                       {uploading ? <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /> : <Upload className="w-5 h-5 text-muted-foreground" />}
                       <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} disabled={uploading} />
