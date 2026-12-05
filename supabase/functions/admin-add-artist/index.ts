@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { email, password, name, studio_name, specialty, bio, hourly_rate, experience_years } =
+    const { email, password, name, state, studio_name, specialty, bio, hourly_rate, experience_years } =
       await req.json();
 
     const bad = (msg: string) =>
@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
     if (typeof name !== "string" || name.trim().length < 2 || name.length > 80) {
       return bad("Name must be between 2 and 80 characters");
     }
+    if (typeof state !== "string" || state.trim().length < 2 || state.length > 100) return bad("Choose a valid Indian state or union territory");
     if (bio && (typeof bio !== "string" || bio.length > 1500)) return bad("Bio must be 1500 characters or fewer");
     if (studio_name != null && (typeof studio_name !== "string" || studio_name.length > 80)) return bad("Studio name must be 80 characters or fewer");
     if (specialty != null && (typeof specialty !== "string" || specialty.length > 60)) return bad("Specialty must be 60 characters or fewer");
@@ -91,6 +92,7 @@ Deno.serve(async (req) => {
       hourly_rate: rate,
       experience_years: years,
       status: "pending",
+      state: state.trim(),
       available: false,
     }).select().single();
 
