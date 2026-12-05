@@ -78,9 +78,7 @@ const BookingPage = () => {
     }
 
     if (!artistDbId) {
-      toast.success("Booking request sent!", { description: "The artist will confirm your appointment shortly." });
-      sendPushNotification("🎨 Booking Confirmed!", `Great choice! Your session with ${artistName} is booked.`);
-      navigate("/");
+      toast.error("This artist profile is unavailable for booking. Please refresh and try again.");
       return;
     }
 
