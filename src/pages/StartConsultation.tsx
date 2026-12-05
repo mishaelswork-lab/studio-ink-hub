@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Upload, Send, Loader2, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ const StartConsultation = () => {
   const [artist, setArtist] = useState<any>(null);
   const [description, setDescription] = useState("");
   const [referenceFiles, setReferenceFiles] = useState<Array<{ file: File; preview: string }>>([]);
+  const previewUrls = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { canChat, chatsRemaining, incrementChatCount, isMember } = useMembership();
@@ -39,14 +40,16 @@ const StartConsultation = () => {
         toast.error("Each reference image must be 5MB or smaller");
         continue;
       }
-      accepted.push({ file, preview: URL.createObjectURL(file) });
+      const preview = URL.createObjectURL(file);
+      previewUrls.current.push(preview);
+      accepted.push({ file, preview });
     }
     setReferenceFiles(prev => [...prev, ...accepted]);
   };
 
   useEffect(() => () => {
-    referenceFiles.forEach(item => URL.revokeObjectURL(item.preview));
-  }, [referenceFiles]);
+    previewUrls.current.forEach(URL.revokeObjectURL);
+  }, []);
 
   const handleSubmit = async () => {
     if (!user || !artistId || !description.trim()) {
