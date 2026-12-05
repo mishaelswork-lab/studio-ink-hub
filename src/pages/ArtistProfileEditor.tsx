@@ -9,7 +9,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
 import { SEO } from "@/lib/seo";
 import { ArtistStateSelect } from "@/components/artist/ArtistStateSelect";
 import { INDIAN_STATES_AND_UTS } from "@/lib/indiaStates";
@@ -17,10 +16,17 @@ import { INDIAN_STATES_AND_UTS } from "@/lib/indiaStates";
 const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 24;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 // Anti-spam: no more than 6 uploads in a rolling 5 minute window.
 const UPLOAD_WINDOW_MS = 5 * 60 * 1000;
 const UPLOADS_PER_WINDOW = 6;
+
+const resolvePrivateImage = async (path: string) => {
+  if (/^https:\/\//i.test(path)) return path;
+  const { data, error } = await supabase.storage.from("portfolio-private").createSignedUrl(path, 60 * 60);
+  if (error || !data?.signedUrl) throw error || new Error("Could not access private image");
+  return data.signedUrl;
+};
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80, "Name is too long"),
@@ -39,7 +45,7 @@ const ArtistProfileEditor = () => {
   const [form, setForm] = useState({
     name: "", state: "", studio_name: "", specialty: "", bio: "", hourly_rate: "1500", experience_years: "0",
   });
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<Array<{ id: string; path: string; url: string }>>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,6 +55,7 @@ const ArtistProfileEditor = () => {
 
   useEffect(() => {
     if (!artistProfile) return;
+    let cancelled = false;
     setForm({
       name: artistProfile.name || "",
       state: artistProfile.state || "",
@@ -58,15 +65,32 @@ const ArtistProfileEditor = () => {
       hourly_rate: String(artistProfile.hourly_rate ?? 1500),
       experience_years: String(artistProfile.experience_years ?? 0),
     });
-    setImages(artistProfile.portfolio_images || []);
-    setAvatar(artistProfile.avatar_url || null);
     setAvailable(!!artistProfile.available);
-    setReady(true);
+    const loadMedia = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("artist-portfolio-media");
+        if (error) throw error;
+        const loaded = (data?.portfolio || []) as Array<{ id: string; path: string; url: string; approved: boolean }>;
+        const avatarUrl = data?.avatar_url || null;
+        if (!cancelled) {
+          setImages(loaded);
+          setAvatar(avatarUrl);
+          setReady(true);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error("Could not load your private portfolio images");
+          setReady(true);
+        }
+      }
+    };
+    void loadMedia();
+    return () => { cancelled = true; };
   }, [artistProfile]);
 
   const canPublish = images.length >= MIN_PHOTOS;
-  const applicationStatus = artistProfile?.application_status || "pending";
-  const isApproved = applicationStatus === "approved";
+  const applicationStatus = artistProfile?.status || "pending";
+  const isApproved = applicationStatus === "active";
   const remaining = useMemo(() => Math.max(0, MIN_PHOTOS - images.length), [images.length]);
 
   const throttleOk = () => {
@@ -81,7 +105,7 @@ const ArtistProfileEditor = () => {
   };
 
   const validateFile = (file: File) => {
-    if (!ALLOWED_TYPES.includes(file.type)) { toast.error("Only JPG, PNG, WEBP or HEIC images"); return false; }
+    if (!ALLOWED_TYPES.includes(file.type)) { toast.error("Only JPG, PNG or WEBP images"); return false; }
     if (file.size > MAX_FILE_BYTES) { toast.error("Each photo must be under 5MB"); return false; }
     return true;
   };
@@ -98,44 +122,57 @@ const ArtistProfileEditor = () => {
     setUploading(true);
     const { uploadMedia } = await import("@/lib/mediaUpload");
     const { moderateImage } = await import("@/lib/moderate");
-    const added: string[] = [];
+    const added: Array<{ id: string; path: string; url: string }> = [];
 
     for (const file of files.slice(0, MAX_PHOTOS)) {
       if (!validateFile(file) || !throttleOk()) continue;
       try {
-        const url = await uploadMedia(file, "portfolio", artistProfile.id);
-        if (images.includes(url) || added.includes(url)) continue;
+        const path = await uploadMedia(file, "portfolio", artistProfile.id);
+        if (images.some(image => image.path === path) || added.some(image => image.path === path)) continue;
+        const url = await resolvePrivateImage(path);
         const check = await moderateImage(url);
         if (!check.allowed) {
+          await supabase.storage.from("portfolio-private").remove([path]);
           toast.error(`Photo rejected: ${check.reason || "must be tattoo or art work"}`);
           continue;
         }
-        added.push(url);
+        const { data: item, error } = await supabase.from("portfolio_items")
+          .insert({ artist_id: artistProfile.id, media_url: path, media_type: "image", approved: false })
+          .select("id")
+          .single();
+        if (error) {
+          await supabase.storage.from("portfolio-private").remove([path]);
+          throw error;
+        }
+        added.push({ id: item.id, path, url });
       } catch {
         toast.error("Upload failed. Please try again.");
       }
     }
 
     if (added.length) {
-      const next = [...images, ...added];
-      const { error } = await supabase.from("artists").update({ portfolio_images: next }).eq("id", artistProfile.id);
-      if (error) toast.error("Could not save photos");
-      else {
-        setImages(next);
-        toast.success(`${added.length} photo${added.length > 1 ? "s" : ""} added`);
-        await refreshProfile();
-      }
+      const next = [...images, ...added.map(item => item)];
+      setImages(next);
+      toast.success(`${added.length} photo${added.length > 1 ? "s" : ""} added`);
+      await refreshProfile();
     }
     setUploading(false);
   };
 
-  const handleRemove = async (url: string) => {
+  const handleRemove = async (id: string, path: string) => {
     if (!artistProfile) return;
-    const next = images.filter(i => i !== url);
-    const { error } = await supabase.from("artists").update({ portfolio_images: next }).eq("id", artistProfile.id);
+    const { error } = await supabase.from("portfolio_items").delete().eq("id", id).eq("artist_id", artistProfile.id);
     if (error) { toast.error("Could not remove photo"); return; }
+    if (!/^https:\/\//i.test(path)) {
+      const { error: storageError } = await supabase.storage.from("portfolio-private").remove([path]);
+      if (storageError) toast.error("Photo removed from portfolio, but its private file could not be deleted");
+    }
+    const next = images.filter(image => image.id !== id);
     setImages(next);
-    if (next.length < MIN_PHOTOS) setAvailable(false);
+    if (next.length < MIN_PHOTOS) {
+      await supabase.rpc("artist_set_availability", { p_available: false });
+      setAvailable(false);
+    }
     await refreshProfile();
   };
 
@@ -146,12 +183,25 @@ const ArtistProfileEditor = () => {
     setUploading(true);
     try {
       const { uploadMedia } = await import("@/lib/mediaUpload");
-      const url = await uploadMedia(file, "avatars", artistProfile.id);
+      const path = await uploadMedia(file, "avatars", artistProfile.id);
+      const url = await resolvePrivateImage(path);
       const { moderateImage } = await import("@/lib/moderate");
       const check = await moderateImage(url);
-      if (!check.allowed) { toast.error("Profile photo rejected by review"); return; }
-      const { error } = await supabase.from("artists").update({ avatar_url: url }).eq("id", artistProfile.id);
-      if (error) { toast.error("Could not save photo"); return; }
+      if (!check.allowed) {
+        await supabase.storage.from("portfolio-private").remove([path]);
+        toast.error("Profile photo rejected by review");
+        return;
+      }
+      const { error } = await supabase.rpc("artist_update_own_profile", {
+        p_name: form.name,
+        p_studio_name: form.studio_name,
+        p_specialty: form.specialty,
+        p_bio: form.bio,
+        p_hourly_rate: Number(form.hourly_rate),
+        p_experience_years: Number(form.experience_years),
+        p_avatar_url: path,
+      });
+      if (error) { await supabase.storage.from("portfolio-private").remove([path]); toast.error("Could not save photo"); return; }
       setAvatar(url);
       await refreshProfile();
       toast.success("Profile photo updated");
@@ -187,22 +237,29 @@ const ArtistProfileEditor = () => {
     }
 
     setSaving(true);
-    const { data: saved, error } = await supabase.from("artists").update({
-      name: parsed.data.name,
-      state: parsed.data.state,
-      studio_name: parsed.data.studio_name || null,
-      specialty: parsed.data.specialty || null,
-      bio: parsed.data.bio || null,
-      hourly_rate: parsed.data.hourly_rate,
-      experience_years: parsed.data.experience_years,
-      available: publish ? true : false,
-    }).eq("id", artistProfile.id).select("available,application_status").single();
+    if (!artistProfile.state) {
+      const { error: stateError } = await supabase.rpc("artist_set_state", { p_state: parsed.data.state });
+      if (stateError) { setSaving(false); toast.error(stateError.message || "Could not save your state"); return; }
+    }
+    const { error: profileError } = await supabase.rpc("artist_update_own_profile", {
+      p_name: parsed.data.name,
+      p_studio_name: parsed.data.studio_name || "",
+      p_specialty: parsed.data.specialty || "",
+      p_bio: parsed.data.bio || "",
+      p_hourly_rate: parsed.data.hourly_rate,
+      p_experience_years: parsed.data.experience_years,
+    });
+    if (profileError) { setSaving(false); toast.error(profileError.message || "Could not save"); return; }
+    if (publish) {
+      const { error: availabilityError } = await supabase.rpc("artist_set_availability", { p_available: true });
+      if (availabilityError) { setSaving(false); toast.error(availabilityError.message || "Profile could not be published"); return; }
+    } else {
+      await supabase.rpc("artist_set_availability", { p_available: false });
+    }
     setSaving(false);
-
-    if (error) { toast.error(error.message || "Could not save"); return; }
-    setAvailable(saved?.available === true);
+    setAvailable(publish);
     await refreshProfile();
-    toast.success(saved?.available ? "Profile is live" : saved?.application_status === "pending" ? "Profile saved for admin review" : "Profile saved (hidden from customers)");
+    toast.success(publish ? "Profile is live" : "Profile saved (hidden from customers)");
   };
 
   const handleSubmitForReview = async () => {
@@ -214,19 +271,28 @@ const ArtistProfileEditor = () => {
     });
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     setSaving(true);
-    const update: Database["public"]["Tables"]["artists"]["Update"] = {
-      ...parsed.data,
-      studio_name: parsed.data.studio_name || null,
-      specialty: parsed.data.specialty || null,
-      bio: parsed.data.bio || null,
-      available: false,
-    };
-    if (applicationStatus === "rejected") update.application_status = "pending";
-    const { error } = await supabase.from("artists").update(update).eq("id", artistProfile.id);
+    if (!artistProfile.state) {
+      const { error: stateError } = await supabase.rpc("artist_set_state", { p_state: parsed.data.state });
+      if (stateError) { setSaving(false); toast.error(stateError.message || "Could not save your state"); return; }
+    }
+    const { error: profileError } = await supabase.rpc("artist_update_own_profile", {
+      p_name: parsed.data.name,
+      p_studio_name: parsed.data.studio_name || "",
+      p_specialty: parsed.data.specialty || "",
+      p_bio: parsed.data.bio || "",
+      p_hourly_rate: parsed.data.hourly_rate,
+      p_experience_years: parsed.data.experience_years,
+    });
+    if (profileError) { setSaving(false); toast.error(profileError.message || "Could not save profile"); return; }
+    if (applicationStatus === "suspended") {
+      const { error } = await supabase.rpc("artist_resubmit_application");
+      if (error) { setSaving(false); toast.error(error.message || "Could not resubmit application"); return; }
+    } else {
+      await supabase.rpc("artist_set_availability", { p_available: false });
+    }
     setSaving(false);
-    if (error) { toast.error(error.message || "Could not submit application"); return; }
     await refreshProfile();
-    toast.success(applicationStatus === "rejected" ? "Application resubmitted" : "Profile saved for admin review");
+    toast.success(applicationStatus === "suspended" ? "Application resubmitted" : "Profile saved for admin review");
   };
 
   if (!user || !artistProfile || !ready) {
@@ -250,14 +316,14 @@ const ArtistProfileEditor = () => {
         <h1 className="font-heading text-2xl md:text-3xl font-bold text-foreground mb-1">My Profile</h1>
         <p className="text-muted-foreground text-sm mb-6">This is what customers see when they find you.</p>
 
-        <div className={`rounded-lg border p-4 mb-6 flex items-start gap-3 ${isApproved ? "border-emerald-500/30 bg-emerald-500/5" : applicationStatus === "rejected" ? "border-destructive/30 bg-destructive/5" : "border-gold/30 bg-gold/5"}`}>
-          {isApproved ? <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${applicationStatus === "rejected" ? "text-destructive" : "text-gold"}`} />}
+        <div className={`rounded-lg border p-4 mb-6 flex items-start gap-3 ${isApproved ? "border-emerald-500/30 bg-emerald-500/5" : applicationStatus === "suspended" ? "border-destructive/30 bg-destructive/5" : "border-gold/30 bg-gold/5"}`}>
+          {isApproved ? <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" /> : <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${applicationStatus === "suspended" ? "text-destructive" : "text-gold"}`} />}
           <div className="text-sm">
             {isApproved ? (
               <p className="text-foreground">
                 Approved. You have {images.length} portfolio photos. {available ? "Your profile is live." : "You can now publish it."}
               </p>
-            ) : applicationStatus === "rejected" ? (
+            ) : applicationStatus === "suspended" ? (
               <div>
                 <p className="text-foreground font-medium">Changes requested by the review team</p>
                 <p className="text-muted-foreground mt-1">{artistProfile.rejection_reason || "Please update your profile and resubmit it."}</p>
@@ -294,14 +360,15 @@ const ArtistProfileEditor = () => {
 
         {/* Details */}
         <div className="space-y-4 mb-10">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">State or union territory</p>
-            <ArtistStateSelect value={form.state} onChange={state => setForm(p => ({ ...p, state }))} disabled={artistProfile.og_state_rank != null || saving} />
-          </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="ap-name">Name</label>
               <Input id="ap-name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} maxLength={80} className="bg-secondary border-border" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-sm text-muted-foreground mb-1 block">State or union territory</label>
+              <ArtistStateSelect value={form.state} onChange={state => setForm(p => ({ ...p, state }))} disabled={saving || Boolean(artistProfile?.state)} />
+              <p className="text-xs text-muted-foreground mt-1">{artistProfile?.state ? "State is locked after OG allocation." : "Choose your state once; your OG position is allocated automatically."}</p>
             </div>
             <div>
               <label className="text-sm text-muted-foreground mb-1 block" htmlFor="ap-studio">Studio</label>
@@ -340,10 +407,10 @@ const ArtistProfileEditor = () => {
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {images.map((img, i) => (
-              <div key={img} className="relative aspect-square rounded-lg overflow-hidden border border-border group">
-                <img src={img} alt={`Portfolio work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+              <div key={img.id} className="relative aspect-square rounded-lg overflow-hidden border border-border group">
+                <img src={img.url} alt={`Portfolio work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
                 <button
-                  onClick={() => handleRemove(img)}
+                  onClick={() => handleRemove(img.id, img.path)}
                   aria-label={`Remove photo ${i + 1}`}
                   className="absolute top-2 right-2 w-8 h-8 rounded-full bg-background/80 flex items-center justify-center text-destructive opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                 >
@@ -368,7 +435,7 @@ const ArtistProfileEditor = () => {
             </Button>
           ) : (
             <Button variant="gold" className="flex-1" disabled={saving || uploading || !canPublish} onClick={handleSubmitForReview}>
-              {saving ? "Saving…" : applicationStatus === "rejected" ? "Save & resubmit" : canPublish ? "Save for review" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""}`}
+              {saving ? "Saving…" : applicationStatus === "suspended" ? "Save & resubmit" : canPublish ? "Save for review" : `Add ${remaining} more photo${remaining > 1 ? "s" : ""}`}
             </Button>
           )}
           <Button variant="outline" className="flex-1" disabled={saving || uploading} onClick={() => handleSave(false)}>
