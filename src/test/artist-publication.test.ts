@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublishedArtist } from "@/hooks/usePublicArtists";
+import { isPublishedArtist } from "@/lib/artist-publication";
 
 describe("artist publication", () => {
   const artist = { status: "active", available: true, portfolio: ["https://art/1.jpg", "https://art/2.jpg"] };
