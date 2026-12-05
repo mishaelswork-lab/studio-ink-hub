@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
-import { Users, CalendarDays, BarChart3, Settings, LogOut, Star, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap } from "lucide-react";
+import { Users, CalendarDays, BarChart3, Settings, LogOut, TrendingUp, IndianRupee, Film, Trash2, Shield, ShieldCheck, Check, X, ScrollText, Sparkles, Activity, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -292,11 +292,8 @@ const AdminPanel = () => {
               {tab.id === "applications" && artistApplications.length > 0 && (
                 <span className="ml-auto bg-gold text-primary-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">{artistApplications.length}</span>
               )}
-              {tab.id === "reports" && designReports.filter((r: any) => r.status === "pending").length > 0 && (
-                <span className="ml-auto bg-destructive text-destructive-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">{designReports.filter((r: any) => r.status === "pending").length}</span>
-              )}
-              {tab.id === "ugc" && contentReports.filter((r: any) => r.status === "pending").length > 0 && (
-                <span className="ml-auto bg-destructive text-destructive-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">{contentReports.filter((r: any) => r.status === "pending").length}</span>
+              {tab.id === "ugc" && contentReports.filter(r => r.status === "pending").length > 0 && (
+                <span className="ml-auto bg-destructive text-destructive-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">{contentReports.filter(r => r.status === "pending").length}</span>
               )}
             </button>
           ))}
@@ -353,8 +350,8 @@ const AdminPanel = () => {
                 {dbBookings.slice(0, 4).map(b => (
                   <div key={b.id} className="flex items-center justify-between py-3 border-b border-border last:border-0">
                     <div>
-                      <p className="text-foreground text-sm">{b.customer_name}</p>
-                      <p className="text-muted-foreground text-xs">{b.date} · {b.time}</p>
+                      <p className="text-foreground text-sm">Customer {b.customer_id.slice(0, 8)}</p>
+                      <p className="text-muted-foreground text-xs">{new Date(b.starts_at).toLocaleString("en-IN")} · {b.artists?.name || "Artist"}</p>
                     </div>
                     <span className={`text-xs px-2 py-1 rounded-full ${b.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : b.status === "pending" ? "bg-gold/10 text-gold" : b.status === "completed" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{b.status}</span>
                   </div>
@@ -362,17 +359,14 @@ const AdminPanel = () => {
               </div>
               <div className="bg-card rounded-lg border border-border p-6">
                 <h3 className="text-foreground font-medium mb-4">Top Artists</h3>
-                {dbArtists.sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 4).map(a => (
+                {dbArtists.filter(artist => artist.status === "active").slice(0, 4).map(a => (
                   <div key={a.id} className="flex items-center gap-3 py-3 border-b border-border last:border-0">
                     <img src={a.avatar_url || "https://via.placeholder.com/40"} alt={a.name} className="w-8 h-8 rounded-full object-cover border border-gold/20" />
                     <div className="flex-1">
                       <p className="text-foreground text-sm font-medium">{a.name}</p>
                       <p className="text-muted-foreground text-xs">{a.specialty}</p>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 fill-gold text-gold" />
-                      <span className="text-foreground text-sm">{a.rating}</span>
-                    </div>
+                    <span className="text-muted-foreground text-xs">{a.available ? "Available" : "Unavailable"}</span>
                   </div>
                 ))}
               </div>
@@ -397,7 +391,7 @@ const AdminPanel = () => {
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Studio</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Specialty</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Rate</th>
-                      <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Rating</th>
+                      <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">State / OG</th>
                       <th className="text-left text-muted-foreground text-xs uppercase tracking-wider p-4">Status</th>
                     </tr>
                   </thead>
@@ -413,8 +407,8 @@ const AdminPanel = () => {
                         <td className="p-4 text-muted-foreground text-sm">{a.studio_name || "—"}</td>
                         <td className="p-4 text-gold text-sm">{a.specialty || "—"}</td>
                         <td className="p-4 text-foreground text-sm">₹{a.hourly_rate}/hr</td>
-                        <td className="p-4"><div className="flex items-center gap-1"><Star className="w-3.5 h-3.5 fill-gold text-gold" /><span className="text-foreground text-sm">{a.rating}</span></div></td>
-                        <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${a.available ? "bg-emerald-500/10 text-emerald-400" : "bg-destructive/10 text-destructive"}`}>{a.available ? "Active" : "Inactive"}</span></td>
+                        <td className="p-4 text-muted-foreground text-sm">{a.state || "—"}{a.og_state_rank ? ` · #${a.og_state_rank}` : " · OG pending"}</td>
+                        <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${a.status === "active" ? "bg-emerald-500/10 text-emerald-400" : a.status === "pending" ? "bg-gold/10 text-gold" : "bg-destructive/10 text-destructive"}`}>{a.status}{a.available ? " · available" : ""}</span></td>
                       </tr>
                     ))}
                     {dbArtists.length === 0 && (
@@ -445,9 +439,9 @@ const AdminPanel = () => {
                   <tbody>
                     {dbBookings.map(b => (
                       <tr key={b.id} className="border-b border-border last:border-0 hover:bg-secondary/30 transition-colors">
-                        <td className="p-4 text-foreground text-sm">{b.customer_name}</td>
-                        <td className="p-4 text-muted-foreground text-sm">{b.date} · {b.time}</td>
-                        <td className="p-4 text-gold text-sm">{b.style}</td>
+                        <td className="p-4 text-foreground text-sm">{b.customer_id.slice(0, 8)}</td>
+                        <td className="p-4 text-muted-foreground text-sm">{new Date(b.starts_at).toLocaleString("en-IN")}</td>
+                        <td className="p-4 text-gold text-sm">{b.design_requests?.brief || "—"}</td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.cover_charge_paid ? "bg-emerald-500/10 text-emerald-400" : "bg-destructive/10 text-destructive"}`}>{b.cover_charge_paid ? "Paid" : "Unpaid"}</span></td>
                         <td className="p-4"><span className={`text-xs px-2 py-1 rounded-full ${b.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" : b.status === "pending" ? "bg-gold/10 text-gold" : b.status === "completed" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>{b.status}</span></td>
                       </tr>
@@ -473,28 +467,28 @@ const AdminPanel = () => {
               </div>
             ) : (
               <div className="space-y-5">
-                {artistApplications.map((artist: any) => (
+                {artistApplications.map(artist => (
                   <div key={artist.id} className="bg-card rounded-lg border border-border p-5">
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="font-heading text-lg font-semibold text-foreground">{artist.name}</h3>
-                          <span className={`text-xs px-2 py-1 rounded-full capitalize ${artist.application_status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-gold/10 text-gold"}`}>{artist.application_status}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full capitalize ${artist.status === "suspended" ? "bg-destructive/10 text-destructive" : "bg-gold/10 text-gold"}`}>{artist.status}</span>
                         </div>
                         <p className="text-gold text-sm">{artist.specialty || "Specialty not set"} · ₹{artist.hourly_rate}/hr</p>
-                        <p className="text-muted-foreground text-xs mt-1">{artist.studio_name || "Independent artist"} · Submitted {new Date(artist.submitted_at).toLocaleString()}</p>
+                        <p className="text-muted-foreground text-xs mt-1">{artist.studio_name || "Independent artist"} · Submitted {new Date(artist.created_at).toLocaleString()}</p>
                         {artist.bio && <p className="text-muted-foreground text-sm mt-3 max-w-2xl">{artist.bio}</p>}
                         {artist.rejection_reason && <p className="text-destructive text-sm mt-2">Previous feedback: {artist.rejection_reason}</p>}
                       </div>
                       <div className="flex gap-2 shrink-0">
-                        <Button size="sm" variant="gold" className="gap-1" disabled={(artist.portfolio_images || []).length < 2} onClick={() => handleApproveArtist(artist)}><Check className="w-3.5 h-3.5" /> Approve</Button>
+                        <Button size="sm" variant="gold" className="gap-1" disabled={(reviewMedia[artist.id] || []).length < 2} onClick={() => handleApproveArtist(artist)}><Check className="w-3.5 h-3.5" /> Approve</Button>
                         <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive" onClick={() => { setArtistRejectDialog({ id: artist.id, name: artist.name }); setArtistRejectReason(""); }}><X className="w-3.5 h-3.5" /> Reject</Button>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {(artist.portfolio_images || []).map((url: string, index: number) => <img key={url} src={url} alt={`${artist.name} work ${index + 1}`} width={400} height={400} loading="lazy" decoding="async" className="w-full aspect-square object-cover rounded-md border border-border" />)}
+                      {(reviewMedia[artist.id] || []).map((item, index) => <img key={item.id} src={item.url} alt={`${artist.name || "Artist"} work ${index + 1}`} width={400} height={400} loading="lazy" decoding="async" className="w-full aspect-square object-cover rounded-md border border-border" />)}
                     </div>
-                    {(artist.portfolio_images || []).length < 2 && <p className="text-gold text-xs mt-3">Waiting for the artist to upload two portfolio photos. Approval is locked.</p>}
+                    {(reviewMedia[artist.id] || []).length < 2 && <p className="text-gold text-xs mt-3">Waiting for at least two portfolio photos. Approval is locked.</p>}
                   </div>
                 ))}
               </div>
@@ -543,7 +537,7 @@ const AdminPanel = () => {
                     </div>
                     <div className="p-4">
                       <p className="text-foreground text-sm font-medium mb-1">{reel.caption || "No caption"}</p>
-                      <p className="text-muted-foreground text-xs mb-1">By: {(reel as any).artists?.name || "Unknown"}</p>
+                      <p className="text-muted-foreground text-xs mb-1">By: {reel.artists?.name || "Unknown"}</p>
                       <p className="text-muted-foreground text-xs mb-3">Source: {reel.source} · {new Date(reel.created_at).toLocaleDateString()}</p>
                       <div className="flex gap-2">
                         <Button size="sm" variant="gold" className="flex-1 gap-1" onClick={() => handleApproveReel(reel.id)}>
@@ -565,59 +559,6 @@ const AdminPanel = () => {
           <Suspense fallback={<p className="text-muted-foreground">Loading designs…</p>}><DesignVisibilityPanel /></Suspense>
         )}
 
-        {activeTab === "reports" && (
-          <div>
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Design Reports</h2>
-            <p className="text-muted-foreground text-sm mb-6">User-flagged discovery designs awaiting review</p>
-            {designReports.length === 0 ? (
-              <div className="bg-card rounded-lg border border-border p-12 text-center">
-                <Flag className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-muted-foreground text-sm">No design reports yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {designReports.map((r: any) => (
-                  <div key={r.id} className="bg-card rounded-lg border border-border overflow-hidden flex flex-col md:flex-row">
-                    <div className="w-full md:w-48 aspect-square bg-secondary flex-shrink-0">
-                      {r.daily_designs?.image_url ? (
-                        <img src={r.daily_designs.thumb_url || r.daily_designs.image_url} alt="reported" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">Design removed</div>
-                      )}
-                    </div>
-                    <div className="flex-1 p-4">
-                      <div className="flex items-start justify-between mb-2 gap-3">
-                        <div>
-                          <p className="text-foreground font-medium text-sm">{r.reason}</p>
-                          <p className="text-muted-foreground text-xs mt-0.5">Reported {new Date(r.created_at).toLocaleString()} · reporter <span className="font-mono">{String(r.reporter_id).slice(0, 8)}</span></p>
-                        </div>
-                        <span className={`text-xs px-2 py-1 rounded-full capitalize ${r.status === "resolved" ? "bg-emerald-500/10 text-emerald-400" : r.status === "dismissed" ? "bg-muted text-muted-foreground" : "bg-gold/10 text-gold"}`}>{r.status}</span>
-                      </div>
-                      {r.daily_designs?.source_url && (
-                        <a href={r.daily_designs.source_url} target="_blank" rel="noreferrer" className="text-gold text-xs hover:underline">View source ↗</a>
-                      )}
-                      {r.status === "pending" && (
-                        <div className="mt-3 space-y-2">
-                          <Textarea value={adminNote[r.id] || ""} onChange={(e) => setAdminNote(p => ({ ...p, [r.id]: e.target.value }))} placeholder="Internal note (optional)" className="bg-secondary border-border min-h-[50px] text-sm" />
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => handleReportAction(r.id, r.design_id, "remove")}>
-                              <Trash2 className="w-3.5 h-3.5" /> Remove design
-                            </Button>
-                            <Button size="sm" variant="outline" className="gap-1" onClick={() => handleReportAction(r.id, r.design_id, "dismiss")}>
-                              <X className="w-3.5 h-3.5" /> Dismiss
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {r.admin_notes && <p className="text-muted-foreground text-xs mt-2 italic">Note: {r.admin_notes}</p>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         {activeTab === "ugc" && (
           <div>
             <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Content Reports</h2>
@@ -629,7 +570,7 @@ const AdminPanel = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {contentReports.map((r: any) => (
+                {contentReports.map(r => (
                   <div key={r.id} className="bg-card rounded-lg border border-border p-4">
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <div>
@@ -691,32 +632,6 @@ const AdminPanel = () => {
               )}
             </div>
 
-            <h2 className="font-heading text-2xl font-bold text-foreground mt-10 mb-2">Artist & Booking Change Log</h2>
-            <p className="text-muted-foreground text-sm mb-6">Every create, edit and delete on artists and bookings — recorded automatically.</p>
-            <div className="bg-card rounded-lg border border-border overflow-hidden">
-              {changeLog.length === 0 ? (
-                <p className="text-muted-foreground text-sm text-center py-12">No record changes captured yet.</p>
-              ) : (
-                <div className="divide-y divide-border">
-                  {changeLog.map(entry => (
-                    <div key={entry.id} className="p-4 flex items-start gap-3">
-                      <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${entry.operation === "INSERT" ? "bg-emerald-400" : entry.operation === "DELETE" ? "bg-destructive" : "bg-gold"}`} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-foreground text-sm font-medium">{entry.operation} on {entry.table_name}</p>
-                        <p className="text-muted-foreground text-xs mt-0.5">
-                          record <span className="font-mono">{String(entry.record_id).slice(0, 8)}</span> · by{" "}
-                          <span className="font-mono">{entry.changed_by ? String(entry.changed_by).slice(0, 8) : "system"}</span>
-                        </p>
-                        {Array.isArray(entry.changed_fields) && entry.changed_fields.length > 0 && (
-                          <p className="text-muted-foreground text-xs mt-1">Fields: {entry.changed_fields.join(", ")}</p>
-                        )}
-                      </div>
-                      <span className="text-muted-foreground text-xs whitespace-nowrap">{new Date(entry.created_at).toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         )}
 
@@ -724,48 +639,7 @@ const AdminPanel = () => {
         {activeTab === "featured" && (
           <div>
             <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Featured Artists</h2>
-            <p className="text-muted-foreground text-sm mb-6">Boost requests from artists and currently featured slots.</p>
-
-            <div className="bg-card rounded-lg border border-border p-5 mb-8">
-              <h3 className="text-foreground font-medium mb-4 flex items-center gap-2"><Sparkles className="w-4 h-4 text-gold" /> Boost Requests</h3>
-              {featuredRequests.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No requests yet.</p>
-              ) : (
-                <div className="space-y-4">
-                  {featuredRequests.map((r: any) => (
-                    <div key={r.id} className="border border-border rounded-lg p-4">
-                      <div className="flex items-start gap-3 mb-3">
-                        <img src={r.artists?.avatar_url || "https://via.placeholder.com/40"} alt={r.artists?.name} className="w-10 h-10 rounded-full object-cover border border-gold/20" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-foreground text-sm font-medium">{r.artists?.name || "Artist"}</p>
-                          <p className="text-muted-foreground text-xs">{r.artists?.specialty} · {new Date(r.created_at).toLocaleDateString()}</p>
-                        </div>
-                        <span className={`text-xs px-2 py-1 rounded-full capitalize ${r.status === "approved" ? "bg-emerald-500/10 text-emerald-400" : r.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-gold/10 text-gold"}`}>{r.status}</span>
-                      </div>
-                      {r.message && <p className="text-foreground text-sm mb-2">{r.message}</p>}
-                      <p className="text-muted-foreground text-xs mb-3">
-                        {r.contact_email && <>📧 {r.contact_email}  </>}
-                        {r.contact_phone && <>📞 {r.contact_phone}</>}
-                      </p>
-                      {r.status === "pending" && (
-                        <div className="space-y-2">
-                          <Textarea value={adminNote[r.id] || ""} onChange={(e) => setAdminNote(p => ({ ...p, [r.id]: e.target.value }))} placeholder="Internal note / deal details (optional)" className="bg-secondary border-border min-h-[60px]" />
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="gold" className="gap-1" onClick={() => handlePromoteToFeatured(r.artist_id, r.id)}>
-                              <Check className="w-3.5 h-3.5" /> Approve & Feature
-                            </Button>
-                            <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => handleRejectFeatured(r.id)}>
-                              <X className="w-3.5 h-3.5" /> Reject
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {r.admin_notes && <p className="text-muted-foreground text-xs mt-2 italic">Note: {r.admin_notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <p className="text-muted-foreground text-sm mb-6">Manually managed featured placements.</p>
 
             <div className="bg-card rounded-lg border border-border p-5 mb-8">
               <h3 className="text-foreground font-medium mb-4">Currently Featured</h3>
@@ -773,7 +647,7 @@ const AdminPanel = () => {
                 <p className="text-muted-foreground text-sm">No artists featured.</p>
               ) : (
                 <div className="space-y-2">
-                  {featuredArtists.map((f: any) => (
+                  {featuredArtists.map(f => (
                     <div key={f.id} className="flex items-center gap-3 p-3 rounded-lg border border-border">
                       <img src={f.artists?.avatar_url || "https://via.placeholder.com/40"} alt={f.artists?.name} className="w-9 h-9 rounded-full object-cover border border-gold/30" />
                       <div className="flex-1 min-w-0">
