@@ -90,9 +90,11 @@ const ArtistProfileEditor = () => {
 
   const approvedCount = useMemo(() => images.filter(image => image.approved).length, [images]);
   const canPublish = approvedCount >= MIN_PHOTOS;
+  const hasEnoughPhotosForReview = images.length >= MIN_PHOTOS;
   const applicationStatus = artistProfile?.status || "pending";
   const isApproved = applicationStatus === "active";
-  const remaining = useMemo(() => Math.max(0, MIN_PHOTOS - approvedCount), [approvedCount]);
+  const remainingToPublish = Math.max(0, MIN_PHOTOS - approvedCount);
+  const remainingForReview = Math.max(0, MIN_PHOTOS - images.length);
 
   const throttleOk = () => {
     const now = Date.now();
