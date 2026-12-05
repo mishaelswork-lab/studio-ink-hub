@@ -64,17 +64,10 @@ const ArtistProfileEditor = () => {
     setAvailable(!!artistProfile.available);
     const loadMedia = async () => {
       try {
-        const { data, error } = await supabase.from("portfolio_items")
-          .select("id,media_url")
-          .eq("artist_id", artistProfile.id)
-          .order("created_at", { ascending: true });
+        const { data, error } = await supabase.functions.invoke("artist-portfolio-media");
         if (error) throw error;
-        const loaded = await Promise.all((data || []).map(async item => ({
-          id: item.id,
-          path: item.media_url,
-          url: await resolvePrivateImage(item.media_url),
-        })));
-        const avatarUrl = artistProfile.avatar_url ? await resolvePrivateImage(artistProfile.avatar_url) : null;
+        const loaded = (data?.portfolio || []) as Array<{ id: string; path: string; url: string; approved: boolean }>;
+        const avatarUrl = data?.avatar_url || null;
         if (!cancelled) {
           setImages(loaded);
           setAvatar(avatarUrl);
