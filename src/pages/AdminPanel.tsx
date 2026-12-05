@@ -141,7 +141,7 @@ const AdminPanel = () => {
   const pendingCount = dbBookings.filter(booking => ["held", "awaiting_payment", "pending"].includes(booking.status)).length;
   const artistApplications = dbArtists.filter(artist => artist.status === "pending" || artist.status === "suspended");
 
-  const writeAudit = async (action: string, target_type: string, target_id: string, reason?: string, metadata?: any) => {
+  const writeAudit = async (action: string, target_type: string, target_id: string, reason?: string, metadata?: Json) => {
     if (!user) return;
     await supabase.from("admin_audit_log").insert({
       admin_id: user.id, action, target_type, target_id, reason: reason || null, metadata: metadata || {},
@@ -158,19 +158,30 @@ const AdminPanel = () => {
     fetchData();
   };
 
-  const handleApproveArtist = async (artist: any) => {
+  const handleApproveArtist = async (artist: ArtistRow) => {
     if (!isAdmin) return;
-    if ((artist.portfolio_images || []).length < 2) { toast.error("Two portfolio photos are required before approval"); return; }
-    const { error } = await supabase.from("artists").update({ application_status: "approved", rejection_reason: null }).eq("id", artist.id);
+    if ((reviewMedia[artist.id] || []).length < 2) {
+      toast.error("Two portfolio photos are required before approval");
+      return;
+    }
+    const { error } = await supabase.rpc("admin_review_artist", {
+      p_artist_id: artist.id,
+      p_decision: "approve",
+      p_reason: null,
+    });
     if (error) { toast.error(error.message || "Could not approve artist"); return; }
-    toast.success(`${artist.name} approved`);
-    fetchData();
+    toast.success(`${artist.name || "Artist"} approved`);
+    await fetchData();
   };
 
   const handleRejectArtist = async () => {
     if (!isAdmin || !artistRejectDialog || artistRejectReason.trim().length < 3) return;
-    const { error } = await supabase.from("artists").update({ application_status: "rejected", rejection_reason: artistRejectReason.trim(), available: false }).eq("id", artistRejectDialog.id);
-    if (error) { toast.error(error.message || "Could not reject application"); return; }
+    const { error } = await supabase.rpc("admin_review_artist", {
+      p_artist_id: artistRejectDialog.id,
+      p_decision: "reject",
+      p_reason: artistRejectReason.trim(),
+    });
+    if (error) { toast.error(error.message || "Could not return application"); return; }
     toast.success("Application returned to the artist");
     setArtistRejectDialog(null);
     setArtistRejectReason("");
@@ -201,24 +212,25 @@ const AdminPanel = () => {
     fetchData();
   };
 
-  const handlePromoteToFeatured = async (artistId: string, requestId?: string) => {
+  const handlePromoteToFeatured = async (artistId: string) => {
     if (!isAdmin) { toast.error("Admin only"); return; }
-    const { error } = await supabase.from("featured_artists").insert({ artist_id: artistId, active: true, priority: 10 });
-    if (error) { toast.error("Failed to feature artist"); return; }
-    if (requestId) {
-      await supabase.from("featured_requests").update({ status: "approved", admin_notes: adminNote[requestId] || null }).eq("id", requestId);
+    const artist = dbArtists.find(item => item.id === artistId);
+    if (!artist || artist.status !== "active" || !artist.available) {
+      toast.error("Only active, available artists can be manually featured");
+      return;
     }
-    await writeAudit("artist_featured", "artist", artistId, adminNote[requestId || ""] || undefined);
-    toast.success("Artist featured!");
-    fetchData();
-  };
-
-  const handleRejectFeatured = async (requestId: string) => {
-    if (!isAdmin) return;
-    await supabase.from("featured_requests").update({ status: "rejected", admin_notes: adminNote[requestId] || null }).eq("id", requestId);
-    await writeAudit("featured_request_rejected", "featured_request", requestId, adminNote[requestId] || undefined);
-    toast.success("Request rejected");
-    fetchData();
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+    const { error } = await supabase.from("featured_artists").upsert({
+      artist_id: artistId,
+      active: true,
+      priority: 10,
+      expires_at: expiresAt.toISOString(),
+    }, { onConflict: "artist_id" });
+    if (error) { toast.error("Failed to feature artist"); return; }
+    await writeAudit("artist_featured", "artist", artistId);
+    toast.success("Artist featured for 30 days");
+    await fetchData();
   };
 
   const handleToggleFeatured = async (id: string, active: boolean) => {
@@ -236,34 +248,17 @@ const AdminPanel = () => {
     fetchData();
   };
 
-  const handleReportAction = async (reportId: string, designId: string, action: "dismiss" | "remove") => {
-    if (!isAdmin || !user) return;
-    if (action === "remove") {
-      const { error } = await supabase.from("daily_designs").update({ published: false, active: false }).eq("id", designId);
-      if (error) { toast.error("Failed to remove design"); return; }
-      await writeAudit("design_removed", "design", designId, adminNote[reportId] || undefined);
-      toast.success("Design removed");
-    } else {
-      await writeAudit("design_report_dismissed", "design", designId, adminNote[reportId] || undefined);
-      toast.success("Report dismissed");
-    }
-    await supabase.from("design_reports").update({
-      status: action === "remove" ? "resolved" : "dismissed",
-      admin_notes: adminNote[reportId] || null,
-      reviewed_by: user.id,
-      reviewed_at: new Date().toISOString(),
-    }).eq("id", reportId);
-    fetchData();
-  };
-
-  const handleContentReport = async (r: any, action: "remove" | "dismiss") => {
+  const handleContentReport = async (r: ContentReportRow, action: "remove" | "dismiss") => {
     if (!isAdmin) { toast.error("Admin access required"); return; }
     if (action === "remove") {
-      if (r.content_type === "reel") {
-        await supabase.from("reels").update({ moderation_status: "rejected" }).eq("id", r.content_id);
+      if (r.content_type !== "reel") {
+        toast.error("This report type requires manual review; it has not been resolved.");
+        return;
       }
+      const { error } = await supabase.from("reels").update({ moderation_status: "rejected" }).eq("id", r.content_id);
+      if (error) { toast.error("Could not remove reported reel"); return; }
       await writeAudit("content_report_actioned", r.content_type, r.content_id, adminNote[r.id] || undefined);
-      toast.success("Content actioned");
+      toast.success("Reported reel removed from public moderation");
     } else {
       await writeAudit("content_report_dismissed", r.content_type, r.content_id, adminNote[r.id] || undefined);
       toast.success("Report dismissed");
