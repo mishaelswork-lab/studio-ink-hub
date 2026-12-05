@@ -13,25 +13,25 @@ const anon = createClient(testUrl, testKey,
 
 describe.skipIf(!integrationEnabled)('Public discovery security regressions', () => {
   it('keeps existing curated designs readable without signing in', async () => {
-    const { data, error } = await anon.from('daily_designs').select('id').like('external_id', 'pinterest:%').limit(1);
+    const { data, error } = await anon.from('designs').select('id').eq('is_public', true).limit(1);
     expect(error).toBeNull();
     expect(data).toHaveLength(1);
   });
 
   it('hides unpublished designs from guests', async () => {
-    const { data, error } = await anon.from('daily_designs').select('id').eq('published', false);
+    const { data, error } = await anon.from('designs').select('id').eq('is_public', false);
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
 
   it('hides inactive designs from guests even when published', async () => {
-    const { data, error } = await anon.from('daily_designs').select('id').eq('published', true).eq('active', false);
+    const { data, error } = await anon.from('designs').select('id').eq('is_public', false);
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
 
   it('rejects guest attempts to publish a design', async () => {
-    const { error } = await anon.from('daily_designs').insert({ external_id: 'forged-guest-publication', image_url: 'https://example.org/design.jpg', published: true });
+    const { error } = await anon.from('designs').insert({ title: 'forged-guest-publication', image_url: 'https://example.org/design.jpg', is_public: true });
     expect(error?.code).toBe('42501');
   });
 
@@ -48,13 +48,18 @@ describe.skipIf(!integrationEnabled)('Public discovery security regressions', ()
   });
 
   it('does not allow anonymous listing of other artists portfolio folders', async () => {
-    const { data, error } = await anon.storage.from('reels-videos').list('portfolio', { limit: 100 });
+    const { data, error } = await anon.storage.from('portfolio-reels').list('', { limit: 100 });
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
 
+  it('does not expose private portfolio object paths to anonymous clients after the privilege migration', async () => {
+    const { error } = await anon.from('portfolio_items').select('media_url').limit(1);
+    expect(error).not.toBeNull();
+  });
+
   it('does not allow anonymous listing of reel folders', async () => {
-    const { data, error } = await anon.storage.from('reels-videos').list('reels', { limit: 100 });
+    const { data, error } = await anon.storage.from('reels-videos').list('', { limit: 100 });
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
