@@ -23,7 +23,7 @@ BEGIN
     RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
   END IF;
 
-  IF p_decision NOT IN ('approve', 'reject') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject') THEN
     RAISE EXCEPTION 'Invalid portfolio moderation decision' USING ERRCODE = '22023';
   END IF;
   IF p_decision = 'reject' AND length(v_reason) NOT BETWEEN 3 AND 500 THEN
