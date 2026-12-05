@@ -17,7 +17,7 @@ BEGIN
   NEW.read_at := now();
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS messages_guard_read_receipt_update ON public.messages;
 CREATE TRIGGER messages_guard_read_receipt_update
