@@ -5,7 +5,7 @@
 ALTER TABLE public.portfolio_items
   ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'pending';
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -17,7 +17,7 @@ BEGIN
       CHECK (moderation_status IN ('pending', 'approved', 'rejected'));
   END IF;
 END;
-$;
+$$;
 
 UPDATE public.portfolio_items
 SET moderation_status = CASE WHEN approved IS TRUE THEN 'approved' ELSE 'pending' END;
