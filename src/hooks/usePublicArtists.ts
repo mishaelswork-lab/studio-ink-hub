@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type PublicArtist = {
   id: string;
+  status: string;
   name: string;
   specialty: string | null;
   studio_name: string | null;
