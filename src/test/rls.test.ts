@@ -7,9 +7,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-const anon = createClient(url, key, { auth: { persistSession: false } });
+const url = process.env.SUPABASE_TEST_URL;
+const key = process.env.SUPABASE_TEST_ANON_KEY;
+const anon = createClient(url || "http://127.0.0.1:54321", key || "test-anon-key", { auth: { persistSession: false } });
 
 const PRIVATE_READ_TABLES = [
   "profiles",
@@ -74,7 +74,7 @@ const PUBLIC_TABLES = [
 
 const FAKE_ID = "00000000-0000-0000-0000-000000000001";
 
-describe("RLS: anonymous reads", () => {
+describe.skipIf(!url || !key)("RLS: anonymous reads (disposable Supabase only)", () => {
   it("does not expose pending or rejected artist applications", async () => {
     const { data, error } = await anon.from("artists").select("id,status").neq("status", "active");
     expect(error).toBeNull();
@@ -93,7 +93,7 @@ describe("RLS: anonymous reads", () => {
   });
 });
 
-describe("RLS: anonymous writes", () => {
+describe.skipIf(!url || !key)("RLS: anonymous writes (disposable Supabase only)", () => {
   it.each(NO_ANON_INSERT_TABLES)("blocks anonymous INSERT on %s", async (table) => {
     const { error } = await anon.from(table as never).insert([{ id: FAKE_ID }] as never);
     expect(error).not.toBeNull();
@@ -110,7 +110,7 @@ describe("RLS: anonymous writes", () => {
   });
 });
 
-describe("RLS: cross-user access with a fabricated owner id", () => {
+describe.skipIf(!url || !key)("RLS: cross-user access with a fabricated owner id (disposable Supabase only)", () => {
   it("cannot read another user's profile by primary key", async () => {
     const { data, error } = await anon.from("profiles").select("*").eq("id", FAKE_ID);
     if (!error) expect(data ?? []).toHaveLength(0);
@@ -140,17 +140,17 @@ describe("RLS: cross-user access with a fabricated owner id", () => {
 const testEmail = process.env.TEST_USER_EMAIL as string | undefined;
 const testPassword = process.env.TEST_USER_PASSWORD as string | undefined;
 
-describe.skipIf(!testEmail || !testPassword)("RLS: signed-in user tampering", () => {
+describe.skipIf(!url || !key || !testEmail || !testPassword)("RLS: signed-in user tampering (disposable Supabase only)", () => {
   let authed: ReturnType<typeof createClient>;
   let userId: string;
 
   beforeAll(async () => {
-    const client = createClient(url, key, { auth: { persistSession: false } });
+    const client = createClient(url || "http://127.0.0.1:54321", key || "test-anon-key", { auth: { persistSession: false } });
     const { data, error } = await client.auth.signInWithPassword({ email: testEmail!, password: testPassword! });
     expect(error).toBeNull();
     expect(data.session).toBeTruthy();
     userId = data.user!.id;
-    authed = createClient(url, key, {
+    authed = createClient(url || "http://127.0.0.1:54321", key || "test-anon-key", {
       auth: { persistSession: false },
       global: { headers: { Authorization: `Bearer ${data.session!.access_token}` } },
     });
