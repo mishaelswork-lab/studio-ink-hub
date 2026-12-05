@@ -35,25 +35,27 @@ Deno.serve(async (req: Request) => {
   if (!artistIds.length) return json({ portfolios: {} });
 
   const { data: artists, error: artistsError } = await admin.from("artists")
-    .select("id,status").in("id", artistIds).in("status", ["pending", "suspended"]);
+    .select("id,status").in("id", artistIds).in("status", ["pending", "suspended", "active"]);
   if (artistsError) return json({ error: "Could not load applications" }, 500);
   const allowedIds = (artists || []).map(a => a.id);
+  const statusByArtist = new Map((artists || []).map(a => [a.id, a.status]));
   if (!allowedIds.length) return json({ portfolios: {} });
 
   const { data: items, error: itemsError } = await admin.from("portfolio_items")
-    .select("id,artist_id,media_url,approved,created_at")
+    .select("id,artist_id,media_url,approved,caption,created_at")
     .in("artist_id", allowedIds).order("created_at", { ascending: true });
   if (itemsError) return json({ error: "Could not load application media" }, 500);
 
   const portfolios: Record<string, Array<{ id: string; url: string; approved: boolean }>> = {};
   for (const item of items || []) {
+    if (statusByArtist.get(item.artist_id) === "active" && item.approved === true) continue;
     let mediaUrl = item.media_url;
     if (!/^https:\/\//i.test(mediaUrl)) {
       const { data, error } = await admin.storage.from("portfolio-private").createSignedUrl(mediaUrl, 60 * 15);
       if (error || !data?.signedUrl) continue;
       mediaUrl = data.signedUrl;
     }
-    (portfolios[item.artist_id] ||= []).push({ id: item.id, url: mediaUrl, approved: item.approved === true });
+    (portfolios[item.artist_id] ||= []).push({ id: item.id, url: mediaUrl, approved: item.approved === true, caption: item.caption });
   }
   return json({ portfolios });
 });
