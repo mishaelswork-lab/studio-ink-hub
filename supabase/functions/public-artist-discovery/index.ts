@@ -60,6 +60,21 @@ Deno.serve(async (req: Request) => {
 
   if (itemsError) return json({ error: "Could not load approved portfolios" }, 500);
 
+  const { data: reviewRows, error: reviewsError } = await admin
+    .from("reviews")
+    .select("artist_id,rating")
+    .in("artist_id", artistIds)
+    .eq("status", "approved");
+  if (reviewsError) return json({ error: "Could not load approved artist ratings" }, 500);
+
+  const ratingTotals = new Map<string, { total: number; count: number }>();
+  for (const review of reviewRows || []) {
+    const current = ratingTotals.get(review.artist_id) || { total: 0, count: 0 };
+    current.total += Number(review.rating) || 0;
+    current.count += 1;
+    ratingTotals.set(review.artist_id, current);
+  }
+
   const itemsByArtist = new Map<string, string[]>();
   const seenMediaByArtist = new Map<string, Set<string>>();
   for (const item of items || []) {
@@ -96,7 +111,8 @@ Deno.serve(async (req: Request) => {
       studio_name: artist.studio_name,
       avatar_url: avatarUrl,
       hourly_rate: artist.hourly_rate,
-      rating: 0,
+      rating: ratingTotals.has(artist.id) ? ratingTotals.get(artist.id)!.total / ratingTotals.get(artist.id)!.count : 0,
+      reviewCount: ratingTotals.get(artist.id)?.count || 0,
       available: artist.available,
       portfolio,
     });
