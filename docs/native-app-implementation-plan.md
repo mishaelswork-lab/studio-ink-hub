@@ -81,4 +81,6 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Artist phone OTP input is normalized to a valid Indian mobile number and six-digit code before submission.
 - Native bootstrap workflow supports manual dispatch; CI test steps use isolated placeholder Supabase configuration and never point tests at production.
 - The authoritative PR bootstrap workflow now registers the `com.tart://auth/callback` URL scheme after Capacitor project generation and before sync.
-- Latest verification is pending: wait for GitHub Actions to execute the refreshed PR workflow before claiming Android or iOS builds pass.
+- GitHub Actions run #1134 (2026-12-08): web production build, unit tests, native project generation and Android debug APK build passed; iOS simulator build failed because the expected `ios/App/App.xcworkspace` path was absent.
+- Launch-branch CI workflow fix committed as `174d1dc3c1e2e9e8b805e85bc44cabf77c81c8aa`: build step now accepts either the generated Xcode workspace or project path, and the web build runs before Deno dependency setup. Launch-branch quality workflow run #1135 passed (lint, TypeScript, web build, Edge Function checks and unit tests).
+- The PR native-bootstrap job has not rerun against this workflow fix yet. Do not claim the final iOS simulator build is green until a new PR run completes.
