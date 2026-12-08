@@ -42,7 +42,7 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Handle safe areas, status bar, keyboard resize, back navigation, app lifecycle, offline/error states and external URL opening.
 - Use native photo picker/camera only when needed and request permissions at point of use.
 - Implement native push registration and secure token lifecycle; retain web push for browsers.
-- Add universal/app links and auth callback handling, including cold starts and already-running app.
+- [x] Add native OAuth callback handling for cold starts and already-running app using PKCE and the OS-managed browser.\n- [x] Register `com.tart://auth/callback` in generated Android and iOS projects during CI scaffolding; verify the generated manifests and builds in CI.\n- Add universal/app links for the production web domain once it is finalized.
 - Audit file uploads, image compression, large video uploads, downloads and share flows on real devices.
 - Add platform-aware error reporting without logging tokens or personal content.
 
