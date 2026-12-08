@@ -7,6 +7,7 @@ on:
     paths:
       - package.json
       - capacitor.config.ts
+      - src/test/selected-security.test.ts
       - .github/workflows/native-foundation-bootstrap.yml
 
 permissions:
