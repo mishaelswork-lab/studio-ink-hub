@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,12 @@ const ArtistLogin = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [authMode, setAuthMode] = useState<"email" | "phone">("email");
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const authError = new URLSearchParams(location.search).get("native_oauth_error");
+    if (authError) toast.error(authError);
+  }, [location.search]);
 
   // Ensure the signed-in account is actually an artist; sign everyone else out.
   const requireArtist = async () => {

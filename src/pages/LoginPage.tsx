@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
@@ -32,6 +32,11 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextPath = safeNext(searchParams.get("next"));
+
+  useEffect(() => {
+    const authError = searchParams.get("native_oauth_error");
+    if (authError) toast.error(authError);
+  }, [searchParams]);
 
   // Route artists straight to /artist-dashboard, everyone else to /dashboard —
   // unless a `next` param is present (e.g. OAuth consent), in which case honor it.
