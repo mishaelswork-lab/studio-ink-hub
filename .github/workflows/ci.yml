@@ -119,6 +119,8 @@ jobs:
       - name: Set up Android SDK
         if: steps.native-state.outputs.ready != 'true'
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android SDK platform and build tools
         if: steps.native-state.outputs.ready != 'true'
