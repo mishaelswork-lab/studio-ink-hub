@@ -7,6 +7,12 @@ on:
     paths:
       - package.json
       - capacitor.config.ts
+      - src/lib/nativeOAuth.ts
+      - src/integrations/supabase/client.ts
+      - src/pages/LoginPage.tsx
+      - src/pages/ArtistLogin.tsx
+      - src/main.tsx
+      - docs/native-app-implementation-plan.md
       - src/test/selected-security.test.ts
       - .github/workflows/native-foundation-bootstrap.yml
 
