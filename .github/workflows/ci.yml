@@ -78,7 +78,7 @@ jobs:
 
   native-bootstrap:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'native-release-foundation-2026-12-06' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-26
+    runs-on: macos-15
     permissions:
       contents: write
     steps:
@@ -144,6 +144,9 @@ jobs:
 
       - name: Run unit tests
         if: steps.native-state.outputs.ready != 'true'
+        env:
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
         run: bun run test
 
       - name: Generate and sync native projects
@@ -151,6 +154,7 @@ jobs:
         run: |
           bunx cap add android
           bunx cap add ios
+          node scripts/configure-native-deep-links.mjs
           bunx cap sync
 
       - name: Build Android debug APK
@@ -174,7 +178,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json bun.lock bun.lockb package-lock.json android ios
+          git add package.json bun.lock package-lock.json android ios
           if ! git diff --cached --quiet; then
             git commit -m "chore: scaffold Tart Android and iOS projects [native scaffold]"
             git push origin HEAD:native-release-foundation-2026-12-06
