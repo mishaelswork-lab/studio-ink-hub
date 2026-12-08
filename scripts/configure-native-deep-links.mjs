@@ -33,7 +33,7 @@ async function configureAndroid() {
 
 async function configureIos() {
   let plist = await readRequired(iosInfoPlistPath);
-  if (!plist.includes('<string>com.tart</string>')) {
+  if (!plist.includes('<key>CFBundleURLTypes</key>')) {
     const rootDictClose = plist.lastIndexOf('</dict>');
     if (rootDictClose === -1) throw new Error('Could not find root dict in iOS Info.plist.');
 
