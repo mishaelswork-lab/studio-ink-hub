@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { guardedSendOtp, guardedVerifyOtp } from "@/lib/authGuard";
 
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
 const ArtistLogin = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,8 +72,8 @@ const ArtistLogin = () => {
         toast.success("Welcome back, artist!");
         navigate("/artist-dashboard");
       }
-    } catch (error: any) {
-      toast.error(error.message || "Sign-in failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Sign-in failed"));
     } finally {
       setLoading(false);
     }
@@ -90,8 +92,8 @@ const ArtistLogin = () => {
       }
       toast.success("Welcome back, artist!");
       navigate("/artist-dashboard");
-    } catch (error: any) {
-      toast.error(error.message || "Login failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Login failed"));
     } finally {
       setLoading(false);
     }
@@ -105,8 +107,8 @@ const ArtistLogin = () => {
       await guardedSendOtp(fullPhone);
       setOtpSent(true);
       toast.success("OTP sent to your phone!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send OTP");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Failed to send OTP"));
     } finally {
       setLoading(false);
     }
@@ -125,8 +127,8 @@ const ArtistLogin = () => {
       }
       toast.success("Phone verified! Welcome back, artist!");
       navigate("/artist-dashboard");
-    } catch (error: any) {
-      toast.error(error.message || "OTP verification failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "OTP verification failed"));
     } finally {
       setLoading(false);
     }

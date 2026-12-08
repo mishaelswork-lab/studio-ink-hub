@@ -14,6 +14,8 @@ const safeNext = (raw: string | null): string | null => {
   return raw;
 };
 
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +40,7 @@ const LoginPage = () => {
       const { data: { user: u } } = await supabase.auth.getUser();
       if (!u) { navigate("/dashboard"); return; }
       const { data } = await supabase.from("user_roles").select("role").eq("user_id", u.id);
-      const roles = (data || []).map((r: any) => r.role);
+      const roles = (data || []).map(r => r.role);
       if (roles.includes("artist")) { navigate("/artist-dashboard"); return; }
       navigate("/dashboard");
     } catch {
@@ -68,7 +70,7 @@ const LoginPage = () => {
         const { error } = await supabase.auth.signUp({
           email, password,
           options: {
-            data: { display_name: displayName || email },
+            data: { display_name: displayName || email, age_confirmed: ageOk, privacy_consent: consent, terms_accepted: true, consent_policy_version: "v1" },
             emailRedirectTo: window.location.origin + (nextPath ?? ""),
           },
         });
@@ -80,8 +82,8 @@ const LoginPage = () => {
         toast.success("Welcome back!");
         await routeAfterLogin();
       }
-    } catch (error: any) {
-      toast.error(error.message || "Authentication failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Authentication failed"));
     } finally {
       setLoading(false);
     }
@@ -95,8 +97,8 @@ const LoginPage = () => {
       await guardedSendOtp(fullPhone);
       setOtpSent(true);
       toast.success("OTP sent to your phone!");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send OTP");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Failed to send OTP"));
     } finally {
       setLoading(false);
     }
@@ -110,8 +112,8 @@ const LoginPage = () => {
       await guardedVerifyOtp(fullPhone, otp);
       toast.success("Phone verified! Welcome!");
       await routeAfterLogin();
-    } catch (error: any) {
-      toast.error(error.message || "OTP verification failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "OTP verification failed"));
     } finally {
       setLoading(false);
     }
@@ -131,8 +133,8 @@ const LoginPage = () => {
       if (result.redirected) return;
       toast.success("Welcome!");
       await routeAfterLogin();
-    } catch (error: any) {
-      toast.error(error.message || "Sign-in failed");
+    } catch (error: unknown) {
+      toast.error(errorMessage(error, "Sign-in failed"));
       setLoading(false);
     }
   };

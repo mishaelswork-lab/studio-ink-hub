@@ -1,0 +1,216 @@
+name: ArtSpace CI
+
+on:
+  push:
+    branches: [main, launch-readiness-reconciled-2026-12-05]
+  pull_request:
+    branches: [main, launch-readiness-reconciled-2026-12-05]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'native-release-foundation-2026-12-06'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Full repository lint baseline
+        continue-on-error: true
+        run: bun run lint
+
+      - name: Lint changed source files (blocking)
+        run: |
+          changed_files="$(git diff --name-only origin/main...HEAD -- '*.ts' '*.tsx' '*.js' '*.jsx')"
+          if [ -n "$changed_files" ]; then
+            printf '%s\n' "$changed_files" | xargs -r bunx eslint
+          else
+            echo "No changed source files to lint."
+          fi
+
+      - name: TypeScript app type-check
+        run: bunx tsc --noEmit -p tsconfig.app.json
+
+      - name: TypeScript tooling type-check
+        run: bunx tsc --noEmit -p tsconfig.node.json
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        run: |
+          deno check --node-modules-dir=auto \
+            supabase/functions/admin-add-artist/index.ts \
+            supabase/functions/admin-artist-review-media/index.ts \
+            supabase/functions/artist-portfolio-media/index.ts \
+            supabase/functions/artist-portfolio-register/index.ts \
+            supabase/functions/ai-chat/index.ts \
+            supabase/functions/auth-guard/index.ts \
+            supabase/functions/create-razorpay-order/index.ts \
+            supabase/functions/generate-tattoo-designs/index.ts \
+            supabase/functions/moderate-image/index.ts \
+            supabase/functions/notify-new-message/index.ts \
+            supabase/functions/verify-admin/index.ts \
+            supabase/functions/public-artist-discovery/index.ts \
+            supabase/functions/verify-razorpay-payment/index.ts
+
+      - name: Unit tests
+        if: always()
+        run: bun run test
+
+      - name: Production build
+        if: always()
+        run: bun run build
+
+  native-bootstrap:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'native-release-foundation-2026-12-06' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - name: Check out native PR branch
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: Check whether native projects already exist
+        id: native-state
+        run: |
+          if [ -d android ] && [ -d ios ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js 22
+        if: steps.native-state.outputs.ready != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        if: steps.native-state.outputs.ready != 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Java 21
+        if: steps.native-state.outputs.ready != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        if: steps.native-state.outputs.ready != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK platform and build tools
+        if: steps.native-state.outputs.ready != 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Ensure CocoaPods is available
+        if: steps.native-state.outputs.ready != 'true'
+        run: |
+          if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
+          pod --version
+
+      - name: Refresh Bun and npm lockfiles
+        if: steps.native-state.outputs.ready != 'true'
+        run: |
+          bun install
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify web production build
+        if: steps.native-state.outputs.ready != 'true'
+        run: bun run build
+
+      - name: Run unit tests
+        if: steps.native-state.outputs.ready != 'true'
+        run: bun run test
+
+      - name: Generate and sync native projects
+        if: steps.native-state.outputs.ready != 'true'
+        run: |
+          bunx cap add android
+          bunx cap add ios
+          bunx cap sync
+
+      - name: Build Android debug APK
+        if: steps.native-state.outputs.ready != 'true'
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Build iOS simulator app
+        if: steps.native-state.outputs.ready != 'true'
+        run: >-
+          xcodebuild -workspace ios/App/App.xcworkspace
+          -scheme App
+          -sdk iphonesimulator
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
+
+      - name: Commit generated projects and lockfiles
+        if: steps.native-state.outputs.ready != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json bun.lock bun.lockb package-lock.json android ios
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: scaffold Tart Android and iOS projects [native scaffold]"
+            git push origin HEAD:native-release-foundation-2026-12-06
+          fi
+
+  npm-lockfile-sync:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'launch-readiness-reconciled-2026-12-05' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout launch branch
+        uses: actions/checkout@v4
+        with:
+          ref: launch-readiness-reconciled-2026-12-05
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Regenerate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify npm lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Commit lockfile changes
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: synchronize npm package lockfile"
+            git push origin HEAD:launch-readiness-reconciled-2026-12-05
+          fi

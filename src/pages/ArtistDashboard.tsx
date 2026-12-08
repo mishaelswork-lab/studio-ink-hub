@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CalendarDays, ImagePlus, DollarSign, Clock, Check, X, LogOut, Film, Upload, Link2, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
+import { CalendarDays, ImagePlus, DollarSign, Clock, Check, LogOut, Film, Upload, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
 import { FeaturedBoostCard } from "@/components/FeaturedBoostCard";
 import { Button } from "@/components/ui/button";
 import { useNavigate, Link } from "react-router-dom";
@@ -9,13 +9,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { Database, Json } from "@/integrations/supabase/types";
+
+type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type PaymentRow = Pick<TableRow<"payments">, "id" | "booking_id" | "customer_id" | "artist_id" | "amount_minor" | "currency" | "payment_type" | "status" | "provider" | "provider_order_id" | "provider_payment_id" | "created_at">;
+type BookingWithRelations = TableRow<"bookings"> & {
+  profiles: Pick<TableRow<"profiles">, "display_name"> | null;
+  design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
+};
 
 const tabs = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "portfolio", label: "Portfolio", icon: ImagePlus },
   { id: "reels", label: "Reels", icon: Film },
   { id: "certifications", label: "Certifications", icon: Award },
-  { id: "consultations", label: "Chats", icon: MessageSquare },
+  { id: "chats", label: "Chats", icon: MessageSquare },
   { id: "boost", label: "Get Featured", icon: Sparkles },
   { id: "availability", label: "Hours", icon: Clock },
   { id: "earnings", label: "Earnings", icon: DollarSign },
@@ -35,58 +43,27 @@ const defaultHours: AvailabilityHours = {
   sunday: { start: "10:00", end: "18:00", off: true },
 };
 
-const InstagramImportDialog = ({ onImport, type }: { onImport: (url: string, caption: string) => void; type: "reel" | "photo" }) => {
-  const [igUrl, setIgUrl] = useState("");
-  const [caption, setCaption] = useState("");
-  const [open, setOpen] = useState(false);
-
-  const handleImport = () => {
-    if (!igUrl.trim()) { toast.error("Please enter an Instagram URL"); return; }
-    if (!igUrl.includes("instagram.com")) { toast.error("Please enter a valid Instagram URL"); return; }
-    onImport(igUrl.trim(), caption.trim());
-    setIgUrl(""); setCaption(""); setOpen(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1 border-border text-foreground">
-          <Instagram className="w-4 h-4" /> Import {type === "reel" ? "Reel" : "Photo"} from IG
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="bg-card border-border">
-        <DialogHeader>
-          <DialogTitle className="font-heading text-foreground">Import from Instagram</DialogTitle>
-          <DialogDescription className="text-muted-foreground">Paste the URL of your Instagram {type}.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 mt-2">
-          <div>
-            <label className="text-sm text-muted-foreground mb-1.5 block">Instagram URL</label>
-            <div className="relative">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder={`https://www.instagram.com/${type === "reel" ? "reel" : "p"}/...`} value={igUrl} onChange={e => setIgUrl(e.target.value)} className="pl-10 bg-secondary border-border text-foreground" />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm text-muted-foreground mb-1.5 block">Caption (optional)</label>
-            <Textarea placeholder="Add a caption..." value={caption} onChange={e => setCaption(e.target.value)} className="bg-secondary border-border text-foreground resize-none" rows={3} />
-          </div>
-          <Button variant="gold" className="w-full gap-2" onClick={handleImport}><Instagram className="w-4 h-4" /> Import</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
+const InstagramImportDialog = ({ type }: { type: "reel" | "photo" }) => (
+  <Button
+    variant="outline"
+    size="sm"
+    className="gap-1 border-border text-foreground"
+    onClick={() => toast.info(type === "photo" ? "Instagram photo import is coming soon. Upload the original image file for now." : "Instagram reel import and video uploads are coming soon.")}
+  >
+    <Instagram className="w-4 h-4" /> Instagram import coming soon
+  </Button>
+);
 
 const ArtistDashboard = () => {
   const [activeTab, setActiveTab] = useState<Tab>("bookings");
-  const { user, artistProfile, signOut } = useAuth();
+  const { user, artistProfile, signOut, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [reels, setReels] = useState<any[]>([]);
-  const [payments, setPayments] = useState<any[]>([]);
-  const [consultations, setConsultations] = useState<any[]>([]);
-  const [certs, setCerts] = useState<any[]>([]);
+  const [bookings, setBookings] = useState<BookingWithRelations[]>([]);
+  const [reels, setReels] = useState<TableRow<"reels">[]>([]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [certs, setCerts] = useState<TableRow<"artist_certifications">[]>([]);
+  const [portfolioItems, setPortfolioItems] = useState<Array<{ id: string; path: string; url: string; approved: boolean; moderation_status: string }>>([]);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [newCert, setNewCert] = useState({ name: "", issuing_body: "", url: "" });
   const [availability, setAvailability] = useState<AvailabilityHours>(defaultHours);
   const [savingHours, setSavingHours] = useState(false);
@@ -94,21 +71,33 @@ const ArtistDashboard = () => {
   useEffect(() => {
     if (!artistProfile || !user) return;
     const fetchData = async () => {
-      const [bookingsRes, reelsRes, paymentsRes, consultationsRes, certsRes] = await Promise.all([
-        supabase.from("bookings").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
+      const [bookingsRes, reelsRes, paymentsRes, certsRes, availabilityRes] = await Promise.all([
+        supabase.from("bookings").select("*, profiles(display_name), design_requests(brief,placement,size_description)").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
         supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
-        supabase.from("payments").select("*").eq("artist_id", artistProfile.id).eq("status", "completed"),
-        supabase.from("consultations").select("*").eq("artist_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("payments").select("id,booking_id,customer_id,artist_id,amount_minor,currency,payment_type,status,provider,provider_order_id,provider_payment_id,created_at").eq("artist_id", artistProfile.id).eq("status", "captured"),
         supabase.from("artist_certifications").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false }),
+        supabase.from("artist_availability").select("weekday,start_time,end_time,is_active").eq("artist_id", artistProfile.id).order("weekday"),
       ]);
       setBookings(bookingsRes.data || []);
       setReels(reelsRes.data || []);
       setPayments(paymentsRes.data || []);
-      setConsultations(consultationsRes.data || []);
       setCerts(certsRes.data || []);
-      if (artistProfile.availability_hours) {
-        setAvailability(artistProfile.availability_hours as AvailabilityHours);
+      const { data: mediaData, error: mediaError } = await supabase.functions.invoke("artist-portfolio-media");
+      if (mediaError) {
+        toast.error("Private portfolio media service is temporarily unavailable");
+        setPortfolioItems([]);
+        setAvatarPreview(null);
+      } else {
+        setPortfolioItems(mediaData?.portfolio || []);
+        setAvatarPreview(mediaData?.avatar_url || null);
       }
+      const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+      const savedHours: AvailabilityHours = Object.fromEntries(dayNames.map(day => [day, { start: "10:00", end: "18:00", off: true }]));
+      for (const row of availabilityRes.data || []) {
+        const day = dayNames[row.weekday];
+        if (day) savedHours[day] = { start: row.start_time.slice(0, 5), end: row.end_time.slice(0, 5), off: row.is_active !== true };
+      }
+      setAvailability(savedHours);
     };
     fetchData();
   }, [artistProfile, user]);
@@ -134,11 +123,11 @@ const ArtistDashboard = () => {
     toast.success("Certification removed");
   };
 
-  const handleUpdateBookingStatus = async (id: string, status: string) => {
-    const { error } = await supabase.from("bookings").update({ status }).eq("id", id);
-    if (error) { toast.error("Failed to update"); return; }
-    toast.success(`Booking ${status}!`);
-    setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b));
+  const handleConfirmBooking = async (id: string) => {
+    const { error } = await supabase.rpc("artist_confirm_booking", { p_booking_id: id });
+    if (error) { toast.error(error.message || "Booking could not be confirmed"); return; }
+    toast.success("Booking confirmed");
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "confirmed" } : b));
   };
 
   // Safeguard: only allow tattoo/art uploads (AI moderation + admin override).
@@ -151,71 +140,47 @@ const ArtistDashboard = () => {
     return r.allowed;
   };
 
-  const handleInstagramImport = async (url: string, caption: string) => {
-    if (!artistProfile) return;
-    const ok = await moderate(url);
-    if (!ok) return;
-    const { logUsage } = await import("@/lib/usage");
-    logUsage("media", "reel-insert", { source: "instagram" });
-    const { error } = await supabase.from("reels").insert({
-      artist_id: artistProfile.id,
-      video_url: url,
-      instagram_url: url,
-      caption,
-      source: "instagram",
-      moderation_status: "pending",
-    });
-    if (error) { toast.error("Failed to import"); return; }
-    toast.success("Imported — pending admin review before it goes live");
-    const { data } = await supabase.from("reels").select("*").eq("artist_id", artistProfile.id).order("created_at", { ascending: false });
-    setReels(data || []);
-  };
-
-  const handleInstagramPhotoImport = async (url: string, caption: string) => {
-    if (!artistProfile) return;
-    const ok = await moderate(url);
-    if (!ok) return;
-    const currentImages = artistProfile.portfolio_images || [];
-    const { error } = await supabase.from("artists").update({
-      portfolio_images: [...currentImages, url],
-    }).eq("id", artistProfile.id);
-    if (error) { toast.error("Failed to import"); return; }
-    toast.success("Portfolio photo added from Instagram!");
-    artistProfile.portfolio_images = [...currentImages, url];
-  };
-
   const handlePortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !artistProfile) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Only JPG, PNG or WEBP images are supported"); return; }
     if (file.size > 5 * 1024 * 1024) { toast.error("Max 5MB"); return; }
 
-    // Upload via S3+CloudFront when configured (falls back to Supabase Storage).
     const { uploadMedia } = await import("@/lib/mediaUpload");
-    let publicUrl: string;
+    let path: string;
     try {
-      publicUrl = await uploadMedia(file, "portfolio", artistProfile.id);
+      path = await uploadMedia(file, "portfolio", artistProfile.id);
     } catch {
       toast.error("Upload failed"); return;
     }
-
-    // Moderate ONLY the final URL (debounced + cached — no calls on previews).
-    const ok = await moderate(publicUrl);
-    if (!ok) return;
-
-    const currentImages = artistProfile.portfolio_images || [];
-    const { error } = await supabase.from("artists").update({
-      portfolio_images: [...currentImages, publicUrl],
-    }).eq("id", artistProfile.id);
-    if (error) { toast.error("Failed to save"); return; }
-    artistProfile.portfolio_images = [...currentImages, publicUrl];
-    toast.success("Photo added to portfolio!");
+    const { data: signed, error: signError } = await supabase.storage.from("portfolio-private").createSignedUrl(path, 60 * 60);
+    if (signError || !signed?.signedUrl) {
+      await supabase.storage.from("portfolio-private").remove([path]);
+      toast.error("Could not preview private upload"); return;
+    }
+    const ok = await moderate(signed.signedUrl);
+    if (!ok) {
+      await supabase.storage.from("portfolio-private").remove([path]);
+      return;
+    }
+    const { data: registration, error } = await supabase.functions.invoke("artist-portfolio-register", {
+      body: { media_url: path, media_type: "image" },
+    });
+    if (error || !registration?.item?.id) {
+      await supabase.storage.from("portfolio-private").remove([path]);
+      toast.error(registration?.error || error?.message || "Failed to save");
+      return;
+    }
+    setPortfolioItems(prev => [...prev, { id: registration.item.id, path, url: signed.signedUrl, approved: false, moderation_status: "pending" }]);
+    toast.success("Photo added and queued for review");
+    await refreshProfile();
   };
 
 
   const handleSaveAvailability = async () => {
     if (!artistProfile) return;
     setSavingHours(true);
-    const { error } = await supabase.from("artists").update({ availability_hours: availability as any }).eq("id", artistProfile.id);
+    const { error } = await supabase.rpc("artist_replace_weekly_availability", { p_schedule: availability as unknown as Json });
     setSavingHours(false);
     if (error) { toast.error("Failed to save"); return; }
     toast.success("Availability updated!");
@@ -228,7 +193,7 @@ const ArtistDashboard = () => {
   const handleLogout = async () => { await signOut(); navigate("/"); };
 
   const coverCharges = payments.filter(p => p.payment_type === "cover_charge");
-  const totalEarnings = payments.reduce((sum, p) => sum + p.amount, 0);
+  const linkedPaymentsTotal = payments.reduce((sum, p) => sum + (p.amount_minor || 0), 0) / 100;
 
   if (!artistProfile) {
     return <div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground">Loading artist profile...</p></div>;
@@ -242,7 +207,7 @@ const ArtistDashboard = () => {
           <p className="text-muted-foreground text-xs mt-1">Artist Dashboard</p>
         </div>
         <div className="flex items-center gap-3 mb-8 p-3 rounded-lg bg-secondary/50">
-          <img src={artistProfile.avatar_url || "https://via.placeholder.com/40"} alt={artistProfile.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
+          <img src={avatarPreview || "https://via.placeholder.com/40"} alt={artistProfile.name} className="w-10 h-10 rounded-full object-cover border border-gold/30" />
           <div>
             <p className="text-foreground text-sm font-medium">{artistProfile.name}</p>
             <p className="text-gold text-xs">{artistProfile.specialty}</p>
@@ -288,11 +253,11 @@ const ArtistDashboard = () => {
                 <div key={booking.id} className="bg-card rounded-lg border border-border p-5">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
                     <div>
-                      <h3 className="text-foreground font-medium">{booking.customer_name}</h3>
-                      <p className="text-muted-foreground text-sm">{booking.date} · {booking.time}</p>
+                      <h3 className="text-foreground font-medium">{booking.profiles?.display_name || "Customer"}</h3>
+                      <p className="text-muted-foreground text-sm">{new Date(booking.starts_at).toLocaleString("en-IN")}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {booking.cover_charge_paid && <span className="text-xs px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-400">₹500 Paid</span>}
+                      {booking.cover_charge_paid && <span className="text-xs px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-400">Cover charge paid</span>}
                       <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
                         booking.status === "confirmed" ? "bg-emerald-500/10 text-emerald-400" :
                         booking.status === "pending" ? "bg-gold/10 text-gold" :
@@ -301,12 +266,12 @@ const ArtistDashboard = () => {
                       }`}>{booking.status}</span>
                     </div>
                   </div>
-                  <p className="text-muted-foreground text-sm mb-1">{booking.style} · {booking.placement} · {booking.size}</p>
-                  {booking.description && <p className="text-muted-foreground text-sm mb-4">{booking.description}</p>}
-                  {booking.status === "pending" && (
+                  <p className="text-muted-foreground text-sm mb-1">{booking.design_requests?.brief || "Booking request"} · {booking.design_requests?.placement || "Placement not specified"} · {booking.design_requests?.size_description || "Size not specified"}</p>
+                  
+                  {booking.status === "pending" && booking.cover_charge_paid === true && (
                     <div className="flex gap-2">
-                      <Button size="sm" variant="gold" onClick={() => handleUpdateBookingStatus(booking.id, "confirmed")} className="gap-1"><Check className="w-3.5 h-3.5" /> Accept</Button>
-                      <Button size="sm" variant="outline" onClick={() => handleUpdateBookingStatus(booking.id, "cancelled")} className="gap-1"><X className="w-3.5 h-3.5" /> Reject</Button>
+                      <Button size="sm" variant="gold" onClick={() => handleConfirmBooking(booking.id)} className="gap-1"><Check className="w-3.5 h-3.5" /> Accept</Button>
+                      
                     </div>
                   )}
                 </div>
@@ -320,7 +285,7 @@ const ArtistDashboard = () => {
             <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
               <h2 className="font-heading text-2xl font-bold text-foreground">Portfolio</h2>
               <div className="flex gap-2">
-                <InstagramImportDialog onImport={handleInstagramPhotoImport} type="photo" />
+                <InstagramImportDialog type="photo" />
                 <label>
                   <Button variant="gold" size="sm" className="gap-1 cursor-pointer" asChild>
                     <span><ImagePlus className="w-4 h-4" /> Upload</span>
@@ -330,9 +295,12 @@ const ArtistDashboard = () => {
               </div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {(artistProfile.portfolio_images || []).map((img: string, i: number) => (
-                <div key={i} className="aspect-square rounded-lg overflow-hidden border border-border">
-                  <img src={img} alt={`Work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+              {portfolioItems.map((item, i) => (
+                <div key={item.id} className="relative aspect-square rounded-lg overflow-hidden border border-border">
+                  <img src={item.url} alt={`Work ${i + 1}`} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover" />
+                  <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[10px] text-foreground">
+                    {item.moderation_status === "approved" ? "Approved" : item.moderation_status === "rejected" ? "Rejected" : "Pending review"}
+                  </span>
                 </div>
               ))}
               <label className="aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center hover:border-gold/30 transition-colors cursor-pointer">
@@ -347,9 +315,9 @@ const ArtistDashboard = () => {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-heading text-2xl font-bold text-foreground">Reels</h2>
-              <InstagramImportDialog onImport={handleInstagramImport} type="reel" />
+              <InstagramImportDialog type="reel" />
             </div>
-            <p className="text-muted-foreground text-sm mb-6">Upload short videos or import from Instagram to showcase your work.</p>
+            <p className="text-muted-foreground text-sm mb-6">Instagram imports and direct video uploads are being prepared. Your photo portfolio uploads are available now.</p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {reels.map(reel => (
                 <div key={reel.id} className="relative aspect-[9/16] rounded-lg overflow-hidden border border-border group cursor-pointer">
@@ -365,36 +333,19 @@ const ArtistDashboard = () => {
                   </div>
                 </div>
               ))}
-              <div className="aspect-[9/16] rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center hover:border-gold/30 transition-colors cursor-pointer gap-2">
+              <div className="aspect-[9/16] rounded-lg border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 opacity-60">
                 <Film className="w-8 h-8 text-muted-foreground" />
-                <span className="text-muted-foreground text-xs">Add Reel</span>
+                <span className="text-muted-foreground text-xs">Video uploads coming soon</span>
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === "consultations" && (
-          <div>
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-6">Design Consultations</h2>
-            <div className="space-y-4">
-              {consultations.length === 0 && <p className="text-muted-foreground">No consultation requests yet.</p>}
-              {consultations.map(c => (
-                <Link key={c.id} to={`/consultation/${c.id}`} className="bg-card rounded-lg border border-border p-5 block hover:border-gold/30 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-foreground font-medium">{c.design_description?.slice(0, 60) || "Design consultation"}...</p>
-                    <span className={`px-2.5 py-1 rounded-full text-xs ${c.status === "active" ? "bg-emerald-500/10 text-emerald-400" : c.status === "pending" ? "bg-gold/10 text-gold" : "bg-primary/10 text-primary"}`}>{c.status}</span>
-                  </div>
-                  <p className="text-muted-foreground text-xs">{new Date(c.created_at).toLocaleDateString()}</p>
-                  {c.reference_images?.length > 0 && (
-                    <div className="flex gap-2 mt-2">
-                      {c.reference_images.slice(0, 3).map((img: string, i: number) => (
-                        <img key={i} src={img} alt="ref" className="w-12 h-12 rounded object-cover border border-border" />
-                      ))}
-                    </div>
-                  )}
-                </Link>
-              ))}
-            </div>
+        {activeTab === "chats" && (
+          <div className="bg-card rounded-xl border border-border p-6">
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-2">Customer chats</h2>
+            <p className="text-muted-foreground text-sm mb-4">Open your secure conversations with customers and respond to their design requests.</p>
+            <Button variant="gold" onClick={() => navigate("/artist-chats")}>Open chats</Button>
           </div>
         )}
 
@@ -479,8 +430,8 @@ const ArtistDashboard = () => {
             <h2 className="font-heading text-2xl font-bold text-foreground mb-6">Earnings</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
               {[
-                { label: "Total Earnings", value: `₹${totalEarnings.toLocaleString()}` },
-                { label: "Cover Charges Received", value: `₹${(coverCharges.length * 500).toLocaleString()}` },
+                { label: "Payments linked to profile", value: `₹${linkedPaymentsTotal.toLocaleString()}` },
+                { label: "Customer cover charges", value: `₹${(coverCharges.reduce((sum, p) => sum + (p.amount_minor || 0), 0) / 100).toLocaleString()}` },
                 { label: "Total Bookings", value: bookings.length.toString() },
               ].map(stat => (
                 <div key={stat.label} className="bg-card rounded-lg border border-border p-5">
@@ -498,7 +449,7 @@ const ArtistDashboard = () => {
                       <p className="text-foreground text-sm">Cover Charge Payment</p>
                       <p className="text-muted-foreground text-xs">{new Date(p.created_at).toLocaleDateString()}</p>
                     </div>
-                    <span className="text-gold font-medium">₹{p.amount}</span>
+                    <span className="text-gold font-medium">₹{((p.amount_minor || 0) / 100).toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -512,7 +463,7 @@ const ArtistDashboard = () => {
                     <p className="text-foreground text-sm capitalize">{p.payment_type.replace("_", " ")}</p>
                     <p className="text-muted-foreground text-xs">{new Date(p.created_at).toLocaleDateString()}</p>
                   </div>
-                  <span className="text-gold font-medium">₹{p.amount}</span>
+                  <span className="text-gold font-medium">₹{((p.amount_minor || 0) / 100).toLocaleString()}</span>
                 </div>
               ))}
             </div>

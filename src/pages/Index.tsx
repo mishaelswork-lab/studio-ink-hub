@@ -88,7 +88,8 @@ const Hero = () => {
 
 const FeaturedStrip = memo(() => {
   const { data: artists = [] } = usePublicArtists();
-  const items = artists.slice(0, 6);
+  const items = artists.filter(artist => artist.featured).slice(0, 6);
+  if (items.length === 0) return null;
   return (
     <div className="mb-10">
       <div className="flex items-center gap-2 mb-4">
@@ -174,6 +175,8 @@ const StudiosSection = () => {
 
 const FeaturedArtists = () => {
   const { data: artists = [] } = usePublicArtists();
+  const featuredArtists = artists.filter(artist => artist.featured && artist.available).slice(0, 3);
+  if (featuredArtists.length === 0) return null;
   return (
   <section className="py-20 px-4">
     <div className="max-w-7xl mx-auto">
@@ -183,7 +186,7 @@ const FeaturedArtists = () => {
         <p className="text-muted-foreground text-sm mt-2">Book sessions with the best artists across India</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {artists.filter(a => a.available).slice(0, 3).map((artist) => (
+        {featuredArtists.map((artist) => (
           <Link key={artist.id} to={`/artist/${artist.id}`} className="group">
             <div className="bg-card rounded-lg overflow-hidden border border-border hover:border-gold/30 transition-all duration-300 hover:shadow-[var(--shadow-gold)]">
               <div className="aspect-[4/3] overflow-hidden">
@@ -204,7 +207,7 @@ const FeaturedArtists = () => {
                     <span className="text-foreground text-sm">{artist.rating}</span>
                     <span className="text-muted-foreground text-sm">({artist.reviewCount})</span>
                   </div>
-                  <span className="text-muted-foreground text-sm">₹{artist.hourlyRate}/hr</span>
+                  <span className="text-muted-foreground text-sm">₹{artist.hourly_rate}/hr</span>
                 </div>
               </div>
             </div>
