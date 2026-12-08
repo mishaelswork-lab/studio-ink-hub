@@ -1,6 +1,7 @@
 name: Native foundation bootstrap
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - native-release-foundation-2026-12-06
