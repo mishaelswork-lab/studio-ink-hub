@@ -12,10 +12,8 @@ const CALLBACK_PATH = '/callback';
 const handledCodes = new Set<string>();
 let callbackInFlight = false;
 
-const safeDestination = (value: string | null): string => {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/dashboard';
-  return value;
-};
+const safeDestination = (value: string | null): string =>
+  value === '/artist-dashboard' ? '/artist-dashboard' : '/dashboard';
 
 export const isNativePlatform = (): boolean => Capacitor.isNativePlatform();
 
