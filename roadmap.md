@@ -77,9 +77,9 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 ## G. Native app release — Android + iOS (approved direction: build in parallel)
 - [x] G0. Audit existing project: Vite/React app has no Capacitor dependencies/config or native Android/iOS projects; BrowserRouter and web push need native-specific handling; current native payment behavior is not yet verified
 - [x] G0a. Record additive Capacitor implementation plan in `docs/native-app-implementation-plan.md`
-- [ ] G1. Reconcile Lovable project commit with active GitHub PR branch before native code changes
-- [ ] G2. Verify runtime Supabase URL matches approved Tartspace project `ufvabnxcpxhusbdgunmb`; correct stale preconnect hint only after verification
-- [ ] G3. Add Capacitor dependencies/config/scripts and regenerate lockfile in the same branch commit
+- [x] G1. Reconcile source: native branch is based on the active launch-fix work; the only newer Lovable main commit changed tracked `.env`, which remains intentionally excluded in favour of `.env.example` and build-time environment variables
+- [x] G2. Verify runtime Supabase URL matches approved Tartspace project `ufvabnxcpxhusbdgunmb`; Lovable Preview Network request returned HTTP 200 from the approved project
+- [ ] G3. Add Capacitor 8.6.3 dependencies/config/scripts (committed); regenerate Bun/npm lockfiles and verify CI
 - [ ] G4. Generate Android and iOS projects; configure bundle/package identifiers and signing outside Git
 - [ ] G5. Implement native deep links/auth callbacks, push registration, permissions, keyboard/status bar and lifecycle behavior
 - [ ] G6. Re-verify App Store / Play policies, Apple sign-in, account deletion, UGC moderation, privacy disclosures and digital-goods purchase restrictions

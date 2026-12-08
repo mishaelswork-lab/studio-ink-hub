@@ -1,6 +1,6 @@
 # Android + iOS Native Release Plan
 
-Status: approved direction; implementation not yet scaffolded.
+Status: implementation in progress; Capacitor dependency/configuration committed, native project generation pending CI.
 Target: Android and iOS in parallel, with the existing web application retained as supporting infrastructure.
 Native strategy: reuse the existing Vite + React + TypeScript application and Supabase backend, then package it with Capacitor. Do not create a second app or duplicate backend.
 
@@ -16,6 +16,13 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - The existing store-compliance plan records Apple Sign in, in-app account deletion, UGC moderation, age gate, privacy disclosures and iOS digital-goods restrictions. Re-verify each against current code and current store policies; the document is not proof of completion.
 - `index.html` contains a Supabase preconnect host that differs from the configured project identifier recorded for this product. Verify the actual runtime `VITE_SUPABASE_URL` before changing the preconnect hint. Do not change backend targets as part of native packaging.
 
+## Implementation checkpoint (2026-12-08)
+- Owner-confirmed app display name: `Tart`.
+- Owner-selected provisional Android application ID and iOS bundle ID: `com.tart`; availability remains unverified until store developer accounts exist.
+- Capacitor 8.6.3 selected and pinned across core, CLI, Android and iOS. It supports Node.js 22 and remains in maintenance through May 30, 2027; this covers the planned January 2027 launch window.
+- `capacitor.config.ts` now targets the existing Vite `dist` output; no remote production server URL or signing credentials are embedded.
+- Lockfile refresh, web tests/build, native project generation and native compile checks are delegated to the isolated GitHub Actions bootstrap workflow. These are not yet verified.
+
 ## Safe implementation sequence
 
 ### Phase 0 — source-of-truth and compatibility (before adding packages)
@@ -25,11 +32,11 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 4. Reconfirm iOS/Android payment policy treatment for the actual membership and boost entitlements. Preserve server-side verification; never grant entitlements from client callbacks.
 
 ### Phase 1 — Capacitor foundation (additive)
-1. Add compatible `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, and `@capacitor/ios` dependencies using the repository's package manager and regenerate the lockfile in the same commit.
-2. Add `capacitor.config.ts` with stable app ID (owner-confirmed before store submission), app name, `webDir: "dist"`, and no hard-coded production server URL.
-3. Add npm scripts for web build, Capacitor sync, and platform open/build tasks.
-4. Generate Android and iOS native projects only after dependency/lockfile CI passes. Keep signing credentials out of Git.
-5. Preserve the normal hosted web build and existing service worker behavior.
+1. [x] Add compatible `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, and `@capacitor/ios` dependencies pinned to 8.6.3.
+2. [x] Add `capacitor.config.ts` using app ID `com.tart`, app name `Tart`, `webDir: "dist"`, and no hard-coded production server URL.
+3. [x] Add native build/sync/open scripts and Node.js 22 engine requirement.
+4. [ ] Generate Android and iOS native projects after lockfile, web tests/build and native compile checks pass in CI. Keep signing credentials out of Git.
+5. [x] Preserve the normal hosted web build and existing service worker behavior.
 
 ### Phase 2 — native experience
 - Handle safe areas, status bar, keyboard resize, back navigation, app lifecycle, offline/error states and external URL opening.
@@ -56,7 +63,7 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Release Android and iOS independently after explicit owner approval. Keep web infrastructure available for legal/support pages, app links and fallback access.
 
 ## Current blockers / owner inputs
-- Confirm final public app display name and bundle identifier/package ID before native project generation.
+- App display name and provisional bundle/package ID are owner-confirmed (`Tart`, `com.tart`); public availability cannot be confirmed until developer accounts exist.
 - Apple Developer and Google Play Console accounts, signing and store access are owner-controlled.
 - Final production web domain is not required to start native scaffolding, but it is needed for production OAuth redirects, app/universal links and CORS allowlisting.
 - Need a verified disposable Supabase test project and test accounts for end-to-end security testing.
