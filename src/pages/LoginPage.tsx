@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { isNativePlatform, startNativeOAuth } from "@/lib/nativeOAuth";
 import { guardedSignIn, guardedSendOtp, guardedVerifyOtp } from "@/lib/authGuard";
 
 // Accept only same-origin relative paths as the post-login redirect target.
@@ -122,19 +123,20 @@ const LoginPage = () => {
   const handleOAuth = async (provider: "google" | "apple") => {
     setLoading(true);
     try {
+      if (isNativePlatform()) {
+        await startNativeOAuth(provider, nextPath ?? "/dashboard");
+        return;
+      }
       const result = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: window.location.origin + (nextPath ?? ""),
       });
-      if (result.error) {
-        toast.error("Sign-in failed");
-        setLoading(false);
-        return;
-      }
+      if (result.error) throw result.error;
       if (result.redirected) return;
       toast.success("Welcome!");
       await routeAfterLogin();
     } catch (error: unknown) {
       toast.error(errorMessage(error, "Sign-in failed"));
+    } finally {
       setLoading(false);
     }
   };

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { isNativePlatform, startNativeOAuth } from "@/lib/nativeOAuth";
 import { guardedSendOtp, guardedVerifyOtp } from "@/lib/authGuard";
 
 const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -58,14 +59,14 @@ const ArtistLogin = () => {
   const handleOAuth = async (provider: "google" | "apple") => {
     setLoading(true);
     try {
+      if (isNativePlatform()) {
+        await startNativeOAuth(provider, "/artist-dashboard");
+        return;
+      }
       const result = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: window.location.origin + "/artist-login",
       });
-      if (result.error) {
-        toast.error("Sign-in failed. Please try again.");
-        setLoading(false);
-        return;
-      }
+      if (result.error) throw result.error;
       if (result.redirected) return; // browser takes over
       const ok = await requireArtist();
       if (ok) {
