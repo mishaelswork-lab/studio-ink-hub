@@ -35,11 +35,11 @@ begin
     raise exception 'payment already finalized';
   end if;
 
-  if v_payment.status not in ('created', 'pending') then
+  if coalesce(v_payment.status, '') not in ('created', 'pending') then
     raise exception 'payment is not payable';
   end if;
 
-  if v_payment.provider <> 'razorpay'
+  if v_payment.provider is distinct from 'razorpay'
      or v_payment.provider_order_id is null
      or p_provider_payment_id is null
      or length(p_provider_payment_id) = 0
@@ -47,7 +47,7 @@ begin
      or length(p_provider_signature) = 0
      or v_payment.customer_id is null
      or v_payment.amount_minor <= 0
-     or v_payment.currency <> 'INR' then
+     or v_payment.currency is distinct from 'INR' then
     raise exception 'invalid payment attribution';
   end if;
 
@@ -83,7 +83,7 @@ begin
     if not found
        or v_booking.customer_id is distinct from v_payment.customer_id
        or v_booking.artist_id is distinct from v_payment.artist_id
-       or v_booking.status not in ('held', 'awaiting_payment')
+       or coalesce(v_booking.status, '') not in ('held', 'awaiting_payment')
        or v_booking.cover_charge_paid is true
        or v_booking.hold_expires_at is null
        or v_booking.hold_expires_at <= now() then
