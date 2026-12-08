@@ -125,11 +125,19 @@ const LoginPage = () => {
     }
   };
 
-  const handleOAuth = async (provider: "google" | "apple") => {
+  const handleOAuth = async (provider: "google" | "apple" | "facebook") => {
     setLoading(true);
     try {
       if (isNativePlatform()) {
         await startNativeOAuth(provider, nextPath ?? "/dashboard");
+        return;
+      }
+      if (provider === "facebook") {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "facebook",
+          options: { redirectTo: window.location.origin + (nextPath ?? "/dashboard") },
+        });
+        if (error) throw error;
         return;
       }
       const result = await lovable.auth.signInWithOAuth(provider, {
@@ -159,7 +167,14 @@ const LoginPage = () => {
             <p className="text-muted-foreground text-sm">{isSignUp ? "Create your account" : "Sign in to your account"}</p>
           </div>
 
-          {/* Divider */}
+          <div className="space-y-2 mb-5">
+            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")} disabled={loading}>
+              Continue with Google
+            </Button>
+            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("facebook")} disabled={loading}>
+              Continue with Facebook
+            </Button>
+          </div>
 
           {/* Divider */}
           <div className="flex items-center gap-3 mb-4">
