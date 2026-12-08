@@ -75,6 +75,9 @@ jobs:
         run: bun run build
 
       - name: Run unit tests
+        env:
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
         run: bun run test
 
       - name: Generate Android project
