@@ -7,6 +7,7 @@ on:
     paths:
       - package.json
       - capacitor.config.ts
+      - scripts/configure-native-deep-links.mjs
       - src/lib/nativeOAuth.ts
       - src/integrations/supabase/client.ts
       - src/pages/LoginPage.tsx
@@ -80,6 +81,9 @@ jobs:
 
       - name: Generate iOS project
         run: bunx cap add ios
+
+      - name: Register native OAuth deep-link URL scheme
+        run: node scripts/configure-native-deep-links.mjs
 
       - name: Sync web assets and native plugins
         run: bunx cap sync
