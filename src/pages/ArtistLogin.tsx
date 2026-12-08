@@ -106,11 +106,17 @@ const ArtistLogin = () => {
     }
   };
 
+  const normalizeIndianPhone = (value: string) => {
+    const digits = value.replace(/\D/g, "");
+    const national = digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : digits;
+    return /^[6-9]\d{9}$/.test(national) ? `+91${national}` : null;
+  };
+
   const handleSendOtp = async () => {
-    if (!phone || phone.length < 10) { toast.error("Enter a valid phone number"); return; }
+    const fullPhone = normalizeIndianPhone(phone);
+    if (!fullPhone) { toast.error("Enter a valid 10-digit Indian mobile number"); return; }
     setLoading(true);
     try {
-      const fullPhone = phone.startsWith("+") ? phone : `+91${phone}`;
       await guardedSendOtp(fullPhone);
       setOtpSent(true);
       toast.success("OTP sent to your phone!");
@@ -125,7 +131,9 @@ const ArtistLogin = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const fullPhone = phone.startsWith("+") ? phone : `+91${phone}`;
+      const fullPhone = normalizeIndianPhone(phone);
+      if (!fullPhone) throw new Error("Enter a valid 10-digit Indian mobile number");
+      if (!/^\d{6}$/.test(otp)) throw new Error("Enter the 6-digit verification code");
       await guardedVerifyOtp(fullPhone, otp);
       const ok = await requireArtist();
       if (!ok) {
@@ -199,13 +207,13 @@ const ArtistLogin = () => {
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             <div>
               <label className="text-sm text-muted-foreground mb-1.5 block">Phone number</label>
-              <input type="tel" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="98765 43210" disabled={otpSent} className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground disabled:opacity-60" />
+              <input type="tel" required value={phone} onChange={e => setPhone(e.target.value.replace(/[^\d+]/g, ""))} placeholder="98765 43210" disabled={otpSent} className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground disabled:opacity-60" />
             </div>
             {otpSent ? (
               <>
                 <div>
                   <label className="text-sm text-muted-foreground mb-1.5 block">Verification code</label>
-                  <input type="text" required inputMode="numeric" value={otp} onChange={e => setOtp(e.target.value)} placeholder="6-digit code" className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground" />
+                  <input type="text" required inputMode="numeric" value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground" />
                 </div>
                 <Button type="submit" variant="gold" className="w-full" disabled={loading}>
                   {loading ? "Verifying..." : "Verify & Sign In"}
