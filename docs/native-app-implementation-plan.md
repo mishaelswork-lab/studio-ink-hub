@@ -73,3 +73,12 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 ## Guardrails
 - No production migrations, deploys, DNS changes, live payment credentials, real charges/refunds, signing-key commits or store submissions without explicit approval.
 - Keep all work on the active launch branch until PR review; do not overwrite Lovable main or merge PR #5 as a shortcut.
+
+
+## 8 December 2026 — CI and authentication hardening
+
+- Native OAuth return routes are restricted to the customer or artist dashboard.
+- Artist phone OTP input is normalized to a valid Indian mobile number and six-digit code before submission.
+- Native bootstrap workflow supports manual dispatch; CI test steps use isolated placeholder Supabase configuration and never point tests at production.
+- The authoritative PR bootstrap workflow now registers the `com.tart://auth/callback` URL scheme after Capacitor project generation and before sync.
+- Latest verification is pending: wait for GitHub Actions to execute the refreshed PR workflow before claiming Android or iOS builds pass.
