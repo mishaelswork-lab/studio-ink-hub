@@ -80,7 +80,9 @@ Deno.serve(async (req) => {
           .select("id, discount_amount, referrer_id")
           .eq("referral_code", referral_code).eq("used", false).maybeSingle();
         if (ref && ref.referrer_id !== user.id) {
-          amount = Math.max(0, amount - Math.min(Number(ref.discount_amount) || 0, amount));
+          // Booking fee is mandatory: a referral can never take it below ₹1.
+          const discount = Math.min(Math.max(Number(ref.discount_amount) || 0, 0), 200);
+          amount = Math.max(1, amount - discount);
           notes.referral_code = referral_code;
           referralUsed = true;
         }

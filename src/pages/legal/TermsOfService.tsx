@@ -172,6 +172,30 @@ const TermsOfService = () => (
       <p>
         Questions about these Terms: <a href={mailto("Terms of Service query")}>{SUPPORT_EMAIL}</a>.
       </p>
+      <h2 id="booking-consent">21. Booking consent, release and indemnity</h2>
+      <p>
+        Each time you confirm a booking you give the following consent, which forms part of these Terms:
+      </p>
+      <ul>
+        <li>You are 18 or older, have disclosed every relevant medical condition, allergy, medication and
+          pregnancy to the artist, and are not under the influence of alcohol or drugs at your appointment.</li>
+        <li>You voluntarily accept all risks of tattooing and piercing, including pain, infection, allergic
+          reaction, scarring, healing problems, dissatisfaction with the design and the permanence of the result.</li>
+        <li>The artist or studio alone performs and is responsible for the service. Tart only provides the
+          booking platform and gives no warranty about any artist, studio, design, hygiene or outcome.</li>
+        <li>To the fullest extent permitted by law, you release and discharge Tart, its founders, officers,
+          employees and partners from all claims, demands, losses, damages, costs and legal action arising from
+          the booking, the service, the artist or studio, aftercare, or any dispute with them.</li>
+        <li>You agree to indemnify and hold Tart harmless against any claim, penalty, cost or legal fee
+          (including reasonable lawyers' fees) caused by your booking, your conduct, information you gave, or your
+          breach of these Terms or any law.</li>
+        <li>Any liability of Tart that cannot be excluded is capped at the booking fee you paid to Tart for that booking.</li>
+        <li>You will follow the artist's aftercare instructions and seek medical help promptly if needed.</li>
+      </ul>
+      <p>
+        Nothing in this section removes rights that cannot be waived under Indian law, including the Consumer
+        Protection Act, 2019. If any part is held unenforceable, the rest continues to apply.
+      </p>
     </LegalLayout>
   </div>
 );

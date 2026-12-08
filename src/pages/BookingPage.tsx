@@ -28,6 +28,7 @@ const BookingPage = () => {
   const [referralCode, setReferralCode] = useState("");
   const [referralDiscount, setReferralDiscount] = useState(0);
   const [referralChecked, setReferralChecked] = useState(false);
+  const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [form, setForm] = useState({
     serviceType: "Tattoo", date: "", time: "", style: "", placement: "", size: "Medium", description: "",
   });
@@ -115,6 +116,11 @@ const BookingPage = () => {
       return;
     }
 
+    if (!waiverAccepted) {
+      toast.error("Please accept the booking consent to continue");
+      return;
+    }
+
     setPaying(true);
 
     try {
@@ -132,6 +138,11 @@ const BookingPage = () => {
       }).select().single();
 
       if (bookingErr) throw bookingErr;
+
+      await supabase.from("consent_records").insert({
+        user_id: user.id, purpose: "booking_waiver", granted: true,
+        policy_version: "terms-21-2026-12", user_agent: navigator.userAgent.slice(0, 300),
+      });
 
       // Referral discounts are validated and consumed server-side when the
       // payment is settled — the browser only supplies the code the user typed.
@@ -313,7 +324,15 @@ const BookingPage = () => {
               {!isMember && <p className="text-gold text-xs mt-1">💡 Premium members pay only ₹250 cover charge!</p>}
             </div>
 
-            <Button type="submit" variant="gold" size="lg" className="w-full" disabled={paying}>
+            <label className="flex items-start gap-3 text-xs text-muted-foreground cursor-pointer">
+              <input type="checkbox" required checked={waiverAccepted} onChange={e => setWaiverAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" />
+              <span>
+                I'm 18+, I accept the risks of this service, and I release and indemnify Tart from all liability as set out in the{" "}
+                <Link to="/terms#booking-consent" target="_blank" className="text-gold underline">Booking Consent</Link>.
+              </span>
+            </label>
+
+            <Button type="submit" variant="gold" size="lg" className="w-full" disabled={paying || !waiverAccepted}>
               {paying ? "Processing..." : `Pay ₹${coverCharge} & Book`}
             </Button>
           </form>

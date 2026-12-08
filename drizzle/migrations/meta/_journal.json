@@ -50,6 +50,13 @@
       "when": 1796205744964,
       "tag": "0006_design_publication_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796751260521,
+      "tag": "0007_lock_ratings_and_referral_discounts",
+      "breakpoints": true
     }
   ]
 }
