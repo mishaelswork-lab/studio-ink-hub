@@ -90,10 +90,10 @@ async function handleAuthCallback(rawUrl: string): Promise<void> {
     window.location.replace(destination);
   } catch (error) {
     handledCodes.delete(code);
+    const destination = safeDestination(localStorage.getItem(PENDING_DESTINATION_KEY));
     localStorage.removeItem(PENDING_DESTINATION_KEY);
     await Browser.close().catch(() => undefined);
     const message = error instanceof Error ? error.message : 'Authentication could not be completed.';
-    const destination = safeDestination(localStorage.getItem(PENDING_DESTINATION_KEY));
     const errorRoute = destination === '/artist-dashboard' ? '/artist-login' : '/login';
     window.location.replace(`${errorRoute}?native_oauth_error=${encodeURIComponent(message)}`);
   } finally {
