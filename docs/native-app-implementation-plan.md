@@ -138,3 +138,13 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Important legal limitation: all evidence holds remain active by default; no automated evidence purge or retention schedule is enabled. Counsel must approve case-closure and retention periods before release.
 - No migration has been applied to the live Tartspace database, no Edge Function deployed, no account deleted, and no evidence accessed or modified in production.
 - Validation status: source changes committed to native branch; GitHub PR CI has not yet produced a fresh run for this exact head. Disposable database integration tests are still required for signup reference allocation, financial stamping, message report capture, admin access auditing, reported/unreported conversation deletion and Auth deletion cascades.
+
+
+## Free CI verification pipeline (9 Dec 2026)
+
+- Supabase local CLI runs on a disposable GitHub Actions runner; it must not link to or migrate the hosted Tartspace project.
+- The CI database job applies the complete migration history locally, then checks evidence-table privacy, RPC execution grants, SECURITY DEFINER status, reporter nullability, and the message-evidence trigger.
+- The macOS CI job now always syncs and builds the checked-in Android and iOS projects. Existing native project folders no longer cause the build to be skipped.
+- The CI workflow uses placeholder Vite Supabase settings only for build/test execution; no production credentials are required.
+- No hosted Supabase branch, paid service, production migration, deployment, signing credential, or real payment is used.
+- Behavioral account-deletion tests with realistic auth/profile/booking/conversation fixtures remain separate from schema/grant smoke checks and must pass before production migration approval.
