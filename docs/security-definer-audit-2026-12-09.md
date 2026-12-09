@@ -60,3 +60,6 @@ The separate service-only RLS test verifies restrictive deny policies on artist_
 - user_roles: authenticated has SELECT only, scoped to auth.uid(); no authenticated INSERT, UPDATE or DELETE grant was found. Role assignment is therefore not self-service through the table.
 - admin_audit_log: authenticated SELECT policy is admin-only. The table's audit read policy does not expose records to ordinary customers/artists.
 - user_blocks: SELECT, INSERT and DELETE policies are all scoped to blocker_id=auth.uid(). The frontend useBlock hook writes directly through these policies, and cannot create/delete another user's block relationships.
+
+
+- [x] Expanded ACL regression test checks all 13 signatures: PUBLIC and anon denied; authenticated and service_role retained. Passed in GitHub Actions run 48251919669.
