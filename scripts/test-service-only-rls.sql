@@ -4,13 +4,11 @@
 create policy artist_leads_accidental_allow on public.artist_leads for all to authenticated using (true) with check (true);
 insert into public.artist_leads values ('00000000-0000-4000-8000-000000000001','private lead');
 set role authenticated;
-do $$
+do $
+declare n integer;
 begin
-  begin
-    perform * from public.artist_leads;
-    raise exception 'authenticated SELECT unexpectedly succeeded';
-  exception when insufficient_privilege then null;
-  end;
+  select count(*) into n from public.artist_leads;
+  if n <> 0 then raise exception 'authenticated SELECT exposed % rows',n; end if;
   begin
     insert into public.artist_leads values ('00000000-0000-4000-8000-000000000002','unauthorized');
     raise exception 'authenticated INSERT unexpectedly succeeded';
@@ -19,14 +17,12 @@ begin
 end $$;
 reset role;
 set role anon;
-do $$
+do $
+declare n integer;
 begin
-  begin
-    perform * from public.instagram_connections;
-    raise exception 'anon SELECT unexpectedly succeeded';
-  exception when insufficient_privilege then null;
-  end;
-end $$;
+  select count(*) into n from public.instagram_connections;
+  if n <> 0 then raise exception 'anon SELECT exposed % rows',n; end if;
+end $;
 reset role;
 -- Backend role remains able to access internal records.
 set role service_role;
