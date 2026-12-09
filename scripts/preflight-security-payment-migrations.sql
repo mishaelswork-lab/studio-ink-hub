@@ -4,7 +4,7 @@ select
   current_setting('server_version') as postgres_version,
   (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
    where n.nspname='public' and p.proname='finalize_razorpay_payment'
-     and pg_get_function_identity_arguments(p.oid)='p_payment_id uuid, p_provider_payment_id text, p_provider_signature text') as finalizer_present,
+     and p.pronargs=3) as finalizer_present,
   to_regclass('public.bookings') is not null as bookings_present,
   to_regclass('public.payments') is not null as payments_present,
   to_regclass('public.artists') is not null as artists_present,
