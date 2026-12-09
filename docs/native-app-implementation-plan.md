@@ -83,7 +83,7 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - The authoritative PR bootstrap workflow now registers the `com.tart://auth/callback` URL scheme after Capacitor project generation and before sync.
 - GitHub Actions run #1134 (2026-12-08): web production build, unit tests, native project generation and Android debug APK build passed; iOS simulator build failed because the expected `ios/App/App.xcworkspace` path was absent.
 - Launch-branch CI workflow fix committed as `174d1dc3c1e2e9e8b805e85bc44cabf77c81c8aa`: build step now accepts either the generated Xcode workspace or project path, and the web build runs before Deno dependency setup. Launch-branch quality workflow run #1135 passed (lint, TypeScript, web build, Edge Function checks and unit tests).
-- The PR native-bootstrap job has not rerun against this workflow fix yet. Do not claim the final iOS simulator build is green until a new PR run completes.
+- Superseded by PR run #1137 on 9 December: Android debug APK and iOS simulator builds both passed.
 
 ## 9 December 2026 — native baseline and P1/P2 continuation
 
