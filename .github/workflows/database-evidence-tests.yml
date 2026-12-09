@@ -1,0 +1,52 @@
+name: Account deletion and message evidence tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-release-foundation-2026-12-06
+    paths:
+      - supabase/migrations/20261209120000_user_references_and_message_evidence.sql
+      - scripts/test-account-deletion-evidence-fixture.sql
+      - scripts/test-account-deletion-evidence.sql
+      - .github/workflows/database-evidence-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-evidence-tests:
+    name: Ephemeral PostgreSQL migration and account-deletion tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out native branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-release-foundation-2026-12-06
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated Auth and application schema fixture
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-account-deletion-evidence-fixture.sql
+
+      - name: Apply account-reference and message-evidence migration
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261209120000_user_references_and_message_evidence.sql
+
+      - name: Test evidence capture, admin access, and account deletion
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-account-deletion-evidence.sql
