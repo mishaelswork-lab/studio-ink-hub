@@ -98,3 +98,19 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [ ] Full historical migration replay remains blocked: an older checked-in migration references `public.portfolio_items` without creating it. The hosted Tartspace schema contains this table, but the repository's migration history is not a complete fresh-install baseline. The new migration was tested directly against an isolated fixture instead.
 - [ ] Physical-device testing, OAuth provider validation, actual push delivery, and production migration deployment remain outstanding. No production database changes were made.
 - [ ] The Razorpay booking-capture migration remains untested against a disposable full schema and unapplied to production.
+
+
+## Security and payment hardening checkpoint — 9 Dec 2026
+
+- [x] Live Tartspace SECURITY DEFINER ACL and function definitions inspected read-only; all 13 authenticated-callable functions have pinned search_path and no PUBLIC/anon execute grants in the inspected live ACL.
+- [x] Caller audit recorded in docs/security-definer-audit-2026-12-09.md. Direct frontend callers found for AdminPanel, ArtistDashboard, ArtistProfileEditor and BookingPage. has_role is used by database policies/triggers.
+- [x] Added explicit PUBLIC/anon revokes while retaining authenticated/service_role execution for the 13 functions.
+- [x] Added admin self-review and self-reel-moderation denial to the staged migration.
+- [x] Customer/artist/admin isolated permission regression tests passed for admin_review_artist, admin_review_reel, admin_write_audit, has_role and toggle_artist_block.
+- [x] Added restrictive deny-client RLS policies for artist_leads, availability_exceptions, instagram_connections and instagram_oauth_states; isolated PostgreSQL 17 regression test passed.
+- [x] Razorpay isolated capture migration tests passed for expiry, overlap, rollback, idempotency and entitlements.
+- [x] Razorpay concurrent booking-conflict and duplicate-callback tests passed.
+- [ ] Razorpay HMAC helper unit tests and Edge Function type-check: latest workflow run 48251476021 pending at last check.
+- [ ] Razorpay live provider sandbox transaction and real customer/artist/admin browser permission tests require owner test accounts/credentials.
+- [x] Prepared scripts/preflight-security-payment-migrations.sql, scripts/verify-security-payment-migrations.sql and docs/production-security-payment-migration-package.md for owner review.
+- [ ] Production migration/deployment remains NOT approved and NOT applied.
