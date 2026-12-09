@@ -110,7 +110,7 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] Added restrictive deny-client RLS policies for artist_leads, availability_exceptions, instagram_connections and instagram_oauth_states; isolated PostgreSQL 17 regression test passed.
 - [x] Razorpay isolated capture migration tests passed for expiry, overlap, rollback, idempotency and entitlements.
 - [x] Razorpay concurrent booking-conflict and duplicate-callback tests passed.
-- [ ] Razorpay HMAC helper unit tests and Edge Function type-check: latest workflow run 48251476021 pending at last check.
+- [x] Razorpay HMAC helper unit tests and Edge Function type-check passed in run 48251476021.
 - [ ] Razorpay live provider sandbox transaction and real customer/artist/admin browser permission tests require owner test accounts/credentials.
 - [x] Prepared scripts/preflight-security-payment-migrations.sql, scripts/verify-security-payment-migrations.sql and docs/production-security-payment-migration-package.md for owner review.
 - [ ] Production migration/deployment remains NOT approved and NOT applied.
