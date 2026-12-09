@@ -148,3 +148,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - The CI workflow uses placeholder Vite Supabase settings only for build/test execution; no production credentials are required.
 - No hosted Supabase branch, paid service, production migration, deployment, signing credential, or real payment is used.
 - Behavioral account-deletion tests with realistic auth/profile/booking/conversation fixtures remain separate from schema/grant smoke checks and must pass before production migration approval.
+
+- Native callback verification now asserts the complete Android scheme/host/path and preserves existing iOS URL types when adding the Tart callback.
