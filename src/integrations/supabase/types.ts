@@ -1516,7 +1516,11 @@ export type Database = {
         Returns: boolean
       }
       is_artist_blocked: { Args: { p_artist_id: string }; Returns: boolean }
-      prepare_account_deletion: { Args: { p_user_id: string }; Returns: Json }
+      prepare_account_deletion: { Args: { p_user_id: string }; Returns: Json },
+      admin_get_message_report_evidence: {
+        Args: { p_report_id: string }
+        Returns: Json
+      }
       start_consultation: {
         Args: {
           p_artist_id: string
