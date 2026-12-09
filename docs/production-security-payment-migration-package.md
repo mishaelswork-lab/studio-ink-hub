@@ -23,12 +23,12 @@ Status: prepared for owner review; NOT applied to production.
 - Razorpay concurrency test: same run, step "Test concurrent booking conflict and duplicate callbacks" passed. It exercises an overlapping booking committing while finalization waits on the artist lock, plus two simultaneous callbacks for the same payment.
 - Service-only RLS test: run 48250990009 passed.
 - Customer/artist/admin permission test for the five highest-risk functions: run 48251131392 passed.
-- Razorpay signature/gateway helper tests and Edge Function type-check: separate run 48251476021 is the run to verify before declaring the latest payment package green; see current Actions status.
+- Razorpay signature/gateway helper tests and Edge Function type-check: run 48251476021 passed. The helper validates the exact HMAC order_id|payment_id payload and the expected order, amount, INR currency and captured status.
 
 ## Live-schema findings and limits
 
 - Live Tartspace function ACLs showed authenticated, service_role and postgres grants for the thirteen functions; no PUBLIC or anon execute grant appeared. The ACL migration makes the intended boundary explicit and durable.
-- Live definitions already had caller/ownership checks for the artist self-service functions, booking creation, role lookup and block functions.
+- Live definitions already had caller/ownership checks for the artist self-service functions, booking creation, role lookup and block functions. Live user_roles grants give authenticated SELECT only; authenticated has no INSERT, UPDATE or DELETE privilege, so a user cannot directly grant themselves a role.
 - Two missing self-moderation checks were found and fixed in the staged migration: admin_review_artist and admin_review_reel.
 - Direct frontend callers found: AdminPanel (three admin functions); ArtistDashboard (booking confirmation and weekly availability); ArtistProfileEditor (application resubmission, availability and profile update); BookingPage (booking hold).
 - has_role is used by database policies/triggers and admin RPCs. No direct frontend call was found for get_my_artist_profile, is_artist_blocked or toggle_artist_block in the inspected UI files. The current useBlock hook accesses user_blocks directly under RLS rather than calling toggle_artist_block.
