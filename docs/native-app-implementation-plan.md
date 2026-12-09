@@ -152,3 +152,6 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Native callback verification now asserts the complete Android scheme/host/path and preserves existing iOS URL types when adding the Tart callback.
 
 - CI discovered that the repository's historical migration chain is not a complete replayable baseline: the 20261127152000 migration references `public.portfolio_items`, which is present in the live Tartspace schema but is not created by the checked-in migration history. The database test therefore uses an isolated minimal fixture matching the relevant live columns and applies the new evidence migration directly. This validates the new migration's DDL and grants, not the entire historical schema or full account-deletion behavior.
+
+- The disposable database fixture now exercises a reported-message capture, evidence hash/reference snapshot, audited admin read, denial for non-admin access, account-deletion preparation, and survival of the reported conversation/evidence/reference mapping after simulated Auth deletion.
+- The CI Edge Function type-check list explicitly includes `delete-account/index.ts`.
