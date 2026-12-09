@@ -89,6 +89,15 @@ begin
  insert into public.user_blocks(blocker_id,blocked_id) values(v_user_id,v_artist_user_id) on conflict do nothing;
  return true;
 end $$;
+create or replace function public.artist_confirm_booking(uuid) returns void language sql as $ select $;
+create or replace function public.artist_replace_weekly_availability(jsonb) returns void language sql as $ select $;
+create or replace function public.artist_resubmit_application() returns void language sql as $ select $;
+create or replace function public.artist_set_availability(boolean) returns void language sql as $ select $;
+create or replace function public.artist_update_own_profile(text,text,text,text,integer,integer,text) returns void language sql as $ select $;
+create or replace function public.create_booking_hold(uuid,timestamptz,timestamptz,text,text,text,text,text) returns void language sql as $ select $;
+create or replace function public.get_my_artist_profile() returns void language sql as $ select $;
+create or replace function public.is_artist_blocked(uuid) returns void language sql as $ select $;
+
 grant usage on schema public,auth to anon,authenticated,service_role;
 grant execute on function auth.uid() to anon,authenticated,service_role;
 grant execute on all functions in schema public to authenticated,service_role;
