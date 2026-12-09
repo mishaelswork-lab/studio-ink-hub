@@ -44,7 +44,7 @@ async function configureIos() {
 \\t\\t\\t</array>
 \\t\\t</dict>
 `;
-    const match = plist.match(/(<key>CFBundleURLTypes<\\/key>\\s*<array>)([\\s\\S]*?)(<\\/array>)/);
+    const match = plist.match(/(<key>CFBundleURLTypes<\/key>\s*<array>)([\s\S]*?)(<\/array>)/);
     if (match) {
       const insertAt = match.index + match[1].length + match[2].length;
       plist = plist.slice(0, insertAt) + urlEntry + plist.slice(insertAt);
