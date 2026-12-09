@@ -50,7 +50,7 @@ The separate service-only RLS test verifies restrictive deny policies on artist_
 ## Remaining verification limitations
 
 - The isolated role fixture is not a full replay of the live Tartspace schema. It validates the security contract for the critical admin/role/block functions, not every business-state branch of all 13 functions.
-- Direct frontend callsites were found for eight functions. No direct callsite was found for get_my_artist_profile, is_artist_blocked, or toggle_artist_block in the inspected source files. has_role is heavily used by database policies/triggers.
+- Direct frontend callsites were found for nine functions. No direct callsite was found for get_my_artist_profile, is_artist_blocked, or toggle_artist_block in the inspected source files. has_role is heavily used by database policies/triggers.
 - Browser tests with real customer, artist and admin accounts are still required.
 - Do not deploy these migrations until the complete permission and payment regression package is reviewed and approved.
 
