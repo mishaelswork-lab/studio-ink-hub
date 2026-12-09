@@ -22,12 +22,9 @@ const ReelCardImpl = ({ reel }: { reel: Reel }) => {
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          // Data saver: no autoplay — the poster shows and the user taps play.
-          if (!dataSaver) {
-            videoRef.current?.play().catch(() => {});
-            setPlaying(true);
-          }
+        if (entry.isIntersecting && !dataSaver) {
+          // Only begin playback while visible and Data Saver is disabled.
+          videoRef.current?.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
         } else {
           videoRef.current?.pause();
           setPlaying(false);
@@ -39,10 +36,20 @@ const ReelCardImpl = ({ reel }: { reel: Reel }) => {
     return () => observer.disconnect();
   }, [dataSaver]);
 
-  const togglePlay = () => {
-    if (!videoRef.current) return;
-    if (playing) videoRef.current.pause(); else videoRef.current.play().catch(() => {});
-    setPlaying(!playing);
+  const togglePlay = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!video.paused) {
+      video.pause();
+      setPlaying(false);
+      return;
+    }
+    try {
+      await video.play();
+      setPlaying(true);
+    } catch {
+      setPlaying(false);
+    }
   };
 
   const handleShare = () => shareLink({
@@ -53,7 +60,7 @@ const ReelCardImpl = ({ reel }: { reel: Reel }) => {
 
   return (
     <div ref={cardRef} className="relative w-full snap-start snap-always flex-shrink-0 rounded-xl overflow-hidden bg-card border border-border" style={{ height: "calc(100vh - 12rem)", maxHeight: "700px", minHeight: "500px" }}>
-      <video ref={videoRef} src={reel.videoUrl} poster={reel.thumbnail} loop muted={muted} playsInline preload={dataSaver ? "none" : "auto"} className="absolute inset-0 w-full h-full object-cover" onClick={togglePlay} />
+      <video ref={videoRef} src={reel.videoUrl} poster={reel.thumbnail} loop muted={muted} playsInline preload={dataSaver ? "none" : "metadata"} className="absolute inset-0 w-full h-full object-cover" onClick={togglePlay} />
       {!playing && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/20" onClick={togglePlay}>
           <Play className="w-16 h-16 text-white/80 fill-white/80" />
