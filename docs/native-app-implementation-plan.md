@@ -155,3 +155,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 
 - The disposable database fixture now exercises a reported-message capture, evidence hash/reference snapshot, audited admin read, denial for non-admin access, account-deletion preparation, and survival of the reported conversation/evidence/reference mapping after simulated Auth deletion.
 - The CI Edge Function type-check list explicitly includes `delete-account/index.ts`.
+
+- CI's full historical migration replay is intentionally not used for the new feature test because the repository baseline omits schema objects already present in hosted Tartspace. The isolated PostgreSQL/Supabase fixture instead exercises the new migration and the account-deletion/evidence paths without touching the hosted project.
