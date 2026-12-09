@@ -166,4 +166,59 @@ end
 $$;
 rollback;
 
+-- Exercise the database account-deletion preparation and simulate Auth removal.
+begin;
+set local role service_role;
+select public.prepare_account_deletion('10000000-0000-4000-8000-000000000001');
+reset role;
+commit;
+
+do $
+begin
+  if not exists (
+    select 1 from public.profiles
+    where id = '10000000-0000-4000-8000-000000000001'
+      and display_name = 'Deleted account'
+      and deletion_pending_at is not null
+  ) then
+    raise exception 'Customer profile was not anonymised before Auth deletion';
+  end if;
+  if not exists (select 1 from public.conversations where id = '30000000-0000-4000-8000-000000000001') then
+    raise exception 'Conversation with reported message was not preserved';
+  end if;
+  if not exists (select 1 from public.messages where id = '40000000-0000-4000-8000-000000000001') then
+    raise exception 'Reported conversation message was not preserved';
+  end if;
+  if not exists (
+    select 1 from public.content_reports
+    where id = '50000000-0000-4000-8000-000000000001' and reporter_id is null
+  ) then
+    raise exception 'Message report was not retained with reporter anonymised';
+  end if;
+end
+$;
+
+delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
+
+do $
+begin
+  if not exists (
+    select 1 from private.user_reference_map
+    where user_id = '10000000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'Durable user reference did not survive Auth deletion';
+  end if;
+  if not exists (
+    select 1 from private.message_report_evidence
+    where report_id = '50000000-0000-4000-8000-000000000001'
+      and evidence_snapshot->0->>'body' = 'CI message evidence fixture'
+  ) then
+    raise exception 'Preserved evidence did not survive Auth deletion';
+  end if;
+  if not exists (select 1 from public.conversations where id = '30000000-0000-4000-8000-000000000001') then
+    raise exception 'Reported conversation did not survive Auth deletion';
+  end if;
+end
+$;
+
 select 'account-deletion evidence capture and admin-access tests passed' as result;
