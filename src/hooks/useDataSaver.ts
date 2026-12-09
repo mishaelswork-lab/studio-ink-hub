@@ -9,11 +9,11 @@ const KEY = "tart.dataSaver";
 export const useDataSaver = (): [boolean, (v: boolean) => void] => {
   const [saver, setSaver] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
-    return localStorage.getItem(KEY) === "1";
+    try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
   });
 
   useEffect(() => {
-    localStorage.setItem(KEY, saver ? "1" : "0");
+    try { localStorage.setItem(KEY, saver ? "1" : "0"); } catch { /* storage may be unavailable */ }
     document.documentElement.dataset.dataSaver = saver ? "true" : "false";
   }, [saver]);
 
@@ -23,5 +23,5 @@ export const useDataSaver = (): [boolean, (v: boolean) => void] => {
 /** Read-only helper for non-interactive components (no localStorage writes). */
 export const isDataSaverOn = (): boolean => {
   if (typeof window === "undefined") return false;
-  return localStorage.getItem(KEY) === "1";
+  try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
 };
