@@ -69,3 +69,101 @@ end
 $$;
 
 select 'account-deletion evidence schema smoke test passed' as result;
+
+
+-- Exercise evidence capture and the audited admin read path using disposable users.
+insert into auth.users (
+  id, aud, role, email, encrypted_password,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('10000000-0000-4000-8000-000000000001','authenticated','authenticated','customer-ci@example.invalid','',
+   '{}'::jsonb,'{}'::jsonb,now(),now()),
+  ('10000000-0000-4000-8000-000000000002','authenticated','authenticated','artist-ci@example.invalid','',
+   '{}'::jsonb,'{}'::jsonb,now(),now());
+
+insert into public.profiles(id, display_name) values
+  ('10000000-0000-4000-8000-000000000001','CI customer'),
+  ('10000000-0000-4000-8000-000000000002','CI artist');
+
+insert into public.artists(id, user_id, slug, name, status)
+values ('20000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000002',
+        'ci-artist-evidence-test','CI artist','active');
+
+insert into public.conversations(id, customer_id, artist_id)
+values ('30000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000001');
+
+insert into public.messages(id, conversation_id, sender_id, body, attachments)
+values ('40000000-0000-4000-8000-000000000001',
+        '30000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000002',
+        'CI message evidence fixture',
+        '[{"name":"fixture.jpg","path":"private/fixture.jpg"}]'::jsonb);
+
+insert into public.content_reports(id, reporter_id, content_type, content_id, reason)
+values ('50000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000001',
+        'message',
+        '40000000-0000-4000-8000-000000000001',
+        'CI evidence capture test');
+
+do $$
+declare
+  v_evidence private.message_report_evidence%rowtype;
+begin
+  select * into v_evidence from private.message_report_evidence
+  where report_id = '50000000-0000-4000-8000-000000000001';
+  if not found then raise exception 'Reported message evidence was not captured'; end if;
+  if v_evidence.evidence_snapshot->0->>'body' <> 'CI message evidence fixture' then
+    raise exception 'Evidence snapshot did not preserve message body';
+  end if;
+  if length(v_evidence.evidence_sha256) <> 64 then
+    raise exception 'Evidence SHA-256 digest is malformed';
+  end if;
+  if not v_evidence.retention_hold then
+    raise exception 'Reported message evidence must begin under retention hold';
+  end if;
+  if v_evidence.reporter_reference_code is null or v_evidence.sender_reference_code is null then
+    raise exception 'Reporter/sender durable references were not captured';
+  end if;
+end
+$$;
+
+insert into public.user_roles(user_id, role)
+values ('10000000-0000-4000-8000-000000000002','admin');
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select public.admin_get_message_report_evidence('50000000-0000-4000-8000-000000000001');
+reset role;
+commit;
+
+do $$
+begin
+  if not exists (
+    select 1 from public.admin_audit_log
+    where action = 'view_message_report_evidence'
+      and target_id = '50000000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'Admin evidence access was not audited';
+  end if;
+end
+$$;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$
+begin
+  perform public.admin_get_message_report_evidence('50000000-0000-4000-8000-000000000001');
+  raise exception 'Non-admin unexpectedly read preserved evidence';
+exception when insufficient_privilege then
+  null;
+end
+$$;
+rollback;
+
+select 'account-deletion evidence capture and admin-access tests passed' as result;
