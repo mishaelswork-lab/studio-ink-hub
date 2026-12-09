@@ -283,7 +283,7 @@ const ConsultationChat = () => {
                   </div>
                   {message._status === "queued" && <p className="text-[10px] text-amber-400 mt-1">Will send when reconnected — tap to cancel</p>}
                 </button>
-                {message._status !== "queued" && message._status !== "sending" && message._status !== "failed" && (
+                {message._status !== "queued" && message._status !== "sending" && message._status !== "failed" && message.sender_id !== user?.id && (
                   <button
                     type="button"
                     aria-label="Report this message"
