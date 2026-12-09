@@ -2,7 +2,8 @@ import { memo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MapPin, Star, Users, Play, Sparkles } from "lucide-react";
 import { usePublicArtists, artistStudios } from "@/hooks/usePublicArtists";
-import { reels } from "@/data/mockReels";
+import { usePublicReels } from "@/hooks/usePublicReels";
+import { ReelsComingSoon } from "@/components/discover/ReelsComingSoon";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/tart-logo-clean.png";
 import { SUPPORT_EMAIL, SUPPORT_DRIVE_URL, mailto } from "@/lib/contact";
@@ -236,7 +237,9 @@ const Stats = () => (
   </section>
 );
 
-const DiscoverReels = () => (
+const DiscoverReels = () => {
+  const { data: reels = [], isLoading } = usePublicReels();
+  return (
   <section className="py-20 px-4 bg-card/30">
     <div className="max-w-7xl mx-auto">
       <div className="text-center mb-12">
@@ -244,6 +247,7 @@ const DiscoverReels = () => (
         <h2 className="font-heading text-3xl md:text-4xl font-bold text-foreground">Artist Reels</h2>
         <p className="text-muted-foreground text-sm mt-2">See artists in action — swipe through short videos of incredible work</p>
       </div>
+      {!isLoading && reels.length === 0 ? <ReelsComingSoon /> : <>
       <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide">
         {reels.slice(0, 5).map(reel => (
           <Link key={reel.id} to="/discover" className="flex-shrink-0 w-48 md:w-56 snap-start group">
@@ -269,9 +273,11 @@ const DiscoverReels = () => (
           <Button variant="gold-outline" size="lg">View All Reels</Button>
         </Link>
       </div>
+      </>}
     </div>
   </section>
-);
+  );
+};
 
 const Index = () => {
   const { roles, loading } = useAuth();

@@ -5,7 +5,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navbar } from "@/components/layout/Navbar";
 import { Heart, Share2, ExternalLink, Image as ImageIcon, Play, Download, Printer, Flag, FileText } from "lucide-react";
-import { reels } from "@/data/mockReels";
+import { usePublicReels } from "@/hooks/usePublicReels";
+import { ReelsComingSoon } from "@/components/discover/ReelsComingSoon";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useFavorite } from "@/hooks/useFavorite";
@@ -436,6 +437,9 @@ const DesignsFeed = () => {
 
 const ReelsFeed = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { data: reels = [], isLoading } = usePublicReels();
+  if (isLoading) return <p className="text-center text-muted-foreground" role="status">Loading reels…</p>;
+  if (!reels.length) return <ReelsComingSoon />;
 
   return (
     <div
