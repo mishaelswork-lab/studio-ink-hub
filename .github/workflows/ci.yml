@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   quality:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'native-release-foundation-2026-12-06'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
