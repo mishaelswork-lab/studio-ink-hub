@@ -1,4 +1,5 @@
 import { requireUser, guardCors } from "../_shared/guard.ts";
+import { verifyRazorpaySignature, isCapturedGatewayPaymentMatch } from "../_shared/razorpay.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const json = (body: unknown, status = 200) =>
@@ -7,10 +8,6 @@ const json = (body: unknown, status = 200) =>
     headers: { ...guardCors, "Content-Type": "application/json" },
   });
 
-function hexToBytes(hex: string): Uint8Array | null {
-  if (!/^[0-9a-f]{64}$/i.test(hex)) return null;
-  return new Uint8Array(hex.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: guardCors });
@@ -34,21 +31,7 @@ Deno.serve(async (req) => {
       return json({ error: "Payment service is not configured" }, 503);
     }
 
-    const key = await crypto.subtle.importKey(
-      "raw", new TextEncoder().encode(keySecret),
-      { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
-    );
-    const signatureBytes = hexToBytes(suppliedSignature);
-    let signatureValid = false;
-    if (signatureBytes) {
-      // Copy into a dedicated ArrayBuffer so WebCrypto accepts it under
-      // current Deno/TypeScript BufferSource definitions.
-      const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
-      new Uint8Array(signatureBuffer).set(signatureBytes);
-      signatureValid = await crypto.subtle.verify(
-        "HMAC", key, signatureBuffer, new TextEncoder().encode(`${orderId}|${paymentId}`),
-      );
-    }
+    const signatureValid = await verifyRazorpaySignature(orderId, paymentId, suppliedSignature, keySecret);
     if (!signatureValid) return json({ error: "Invalid payment signature" }, 400);
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
@@ -77,13 +60,12 @@ Deno.serve(async (req) => {
     );
     const gatewayPayment = await gatewayResponse.json();
     if (!gatewayResponse.ok) return json({ error: "Could not verify payment with Razorpay" }, 502);
-    if (gatewayPayment.order_id !== orderId ||
-        Number(gatewayPayment.amount) !== Number(paymentRow.amount_minor) ||
-        gatewayPayment.currency !== "INR") {
-      return json({ error: "Gateway payment does not match the recorded order" }, 409);
-    }
-    // The canonical finalizer only grants entitlements for captured payments.
-    if (gatewayPayment.status !== "captured") {
+    if (!isCapturedGatewayPaymentMatch(gatewayPayment, orderId, Number(paymentRow.amount_minor))) {
+      if (gatewayPayment.order_id !== orderId ||
+          Number(gatewayPayment.amount) !== Number(paymentRow.amount_minor) ||
+          gatewayPayment.currency !== "INR") {
+        return json({ error: "Gateway payment does not match the recorded order" }, 409);
+      }
       return json({ error: "Payment has not been captured. No booking or membership was activated." }, 409);
     }
 
