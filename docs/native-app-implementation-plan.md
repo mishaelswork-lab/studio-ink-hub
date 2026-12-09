@@ -84,3 +84,18 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - GitHub Actions run #1134 (2026-12-08): web production build, unit tests, native project generation and Android debug APK build passed; iOS simulator build failed because the expected `ios/App/App.xcworkspace` path was absent.
 - Launch-branch CI workflow fix committed as `174d1dc3c1e2e9e8b805e85bc44cabf77c81c8aa`: build step now accepts either the generated Xcode workspace or project path, and the web build runs before Deno dependency setup. Launch-branch quality workflow run #1135 passed (lint, TypeScript, web build, Edge Function checks and unit tests).
 - The PR native-bootstrap job has not rerun against this workflow fix yet. Do not claim the final iOS simulator build is green until a new PR run completes.
+
+## 9 December 2026 — native baseline and P1/P2 continuation
+
+- GitHub Actions PR run #1137 passed the complete native bootstrap: web production build, unit tests, Capacitor Android/iOS project generation, Android debug APK build, and iOS simulator build. This is CI verification only; no physical-device test, signing, or store release has occurred.
+- Added Android hardware-back handling inside React Router. On a route with history it navigates back; at a nested route without history it returns to the app home; at home it exits the app.
+- Improved ReelCard performance: offscreen video preload is limited to metadata, Data Saver prevents autoplay and pauses visible playback, and playback state follows the actual media promise.
+- Improved ReelCard accessibility with explicit labels and pressed states for playback, like, save and mute controls.
+- Data Saver storage reads/writes now fail safely when browser storage is unavailable.
+- Hardened browser push registration: no placeholder VAPID key fallback, checks the current authenticated user matches the requested owner, validates the provider key and subscription keys, and checks the database upsert result. Browser push registration explicitly does not pretend to register native APNs/FCM tokens.
+- Added Facebook sign-in to the artist portal through Supabase OAuth; artist role verification remains required on return. Customer Google/Facebook buttons are present on the native branch.
+- These source changes are committed on the native branch but need a fresh CI run after the latest commits and physical-device regression testing.
+- Native camera/photo selection currently uses HTML file inputs; verify the actual Capacitor picker/camera behavior on Android and iOS before deciding whether a dedicated Camera plugin is necessary.
+- Native push remains unimplemented: it needs an FCM project and google-services.json, Apple Push capability/APNs credentials, a native token schema and server-side sender. Do not treat the existing web-push subscription table as a native token store.
+- Account deletion remains blocked for redesign: its current Edge Function references legacy consultations tables, ignores several database/storage errors, omits canonical conversations/messages/design_requests, and attempts artist deletion despite retained booking/payment/review foreign keys. It must not be deployed. The owner must confirm how artist identity/public portfolio and conversation history are retained or removed while preserving required financial/dispute records.
+- No production migrations, Edge Function deployments, PR merges, payments, DNS changes, signing, or store submissions were performed.
