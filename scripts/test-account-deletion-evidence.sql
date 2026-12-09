@@ -173,7 +173,7 @@ select public.prepare_account_deletion('10000000-0000-4000-8000-000000000001');
 reset role;
 commit;
 
-do $
+do $test$
 begin
   if not exists (
     select 1 from public.profiles
@@ -196,11 +196,11 @@ begin
     raise exception 'Message report was not retained with reporter anonymised';
   end if;
 end
-$;
+$test$;
 
 delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
 
-do $
+do $test$
 begin
   if not exists (
     select 1 from private.user_reference_map
@@ -219,6 +219,6 @@ begin
     raise exception 'Reported conversation did not survive Auth deletion';
   end if;
 end
-$;
+$test$;
 
 select 'account-deletion evidence capture and admin-access tests passed' as result;
