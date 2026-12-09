@@ -191,17 +191,17 @@ begin
   select reference_code into v_sender_ref
   from private.user_reference_map where user_id = v_message.sender_id;
 
+  -- Preserve the complete conversation, not only the reported message,
+  -- so moderation can understand context after either participant deletes an account.
   select coalesce(jsonb_agg(to_jsonb(ctx) order by ctx.created_at, ctx.id), '[]'::jsonb)
   into v_snapshot
   from (
-    select m.id, m.conversation_id, m.sender_id, m.body, m.attachments, m.created_at
+    select m.id, m.conversation_id, m.sender_id,
+           sender_ref.reference_code as sender_reference_code,
+           m.body, m.attachments, m.created_at
     from public.messages m
+    left join private.user_reference_map sender_ref on sender_ref.user_id = m.sender_id
     where m.conversation_id = v_conversation_id
-      and m.created_at between
-        (v_message.created_at - interval '5 minutes')
-        and (v_message.created_at + interval '5 minutes')
-    order by abs(extract(epoch from (m.created_at - v_message.created_at))), m.created_at
-    limit 11
   ) ctx;
 
   v_hash := encode(extensions.digest(convert_to(v_snapshot::text, 'UTF8'), 'sha256'), 'hex');
