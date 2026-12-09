@@ -17,6 +17,7 @@ create table public.profiles (
 create table public.artists (
   id uuid primary key default gen_random_uuid(),
   user_id uuid,
+  name text,
   slug text,
   bio text,
   styles text[] default '{}'::text[],
