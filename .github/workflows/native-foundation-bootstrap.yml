@@ -1,4 +1,4 @@
-name: Native foundation bootstrap
+name: Native foundation and database verification
 
 on:
   workflow_dispatch:
@@ -7,26 +7,58 @@ on:
       - native-release-foundation-2026-12-06
     paths:
       - package.json
+      - bun.lock
       - capacitor.config.ts
-      - scripts/configure-native-deep-links.mjs
+      - scripts/**
+      - supabase/config.toml
+      - supabase/migrations/**
+      - supabase/functions/delete-account/**
+      - src/integrations/supabase/**
       - src/lib/nativeOAuth.ts
-      - src/integrations/supabase/client.ts
       - src/pages/LoginPage.tsx
       - src/pages/ArtistLogin.tsx
+      - src/pages/AdminPanel.tsx
+      - src/pages/ConsultationChat.tsx
+      - src/components/safety/ReportDialog.tsx
       - src/main.tsx
-      - docs/native-app-implementation-plan.md
-      - src/test/selected-security.test.ts
+      - src/test/**
+      - android/**
+      - ios/**
       - .github/workflows/native-foundation-bootstrap.yml
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: native-foundation-bootstrap-${{ github.ref }}
+  group: native-foundation-verification-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  bootstrap:
+  database-migration-test:
+    name: Ephemeral Supabase migration and security smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out native branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-release-foundation-2026-12-06
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start disposable local Supabase stack
+        run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,supavisor
+
+      - name: Apply every migration to the disposable database
+        run: supabase db reset --local
+
+      - name: Verify account deletion and evidence security invariants
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-account-deletion-evidence.sql
+
+  native-build:
+    name: Android debug and iOS simulator builds
     runs-on: macos-15
     steps:
       - name: Check out native branch
@@ -65,55 +97,38 @@ jobs:
           fi
           pod --version
 
-      - name: Install JavaScript dependencies and refresh Bun lockfile
-        run: bun install
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
 
-      - name: Synchronize npm lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Verify web production build
-        run: bun run build
-
-      - name: Run unit tests
+      - name: Verify web build and unit tests
         env:
           VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
-        run: bun run test
+        run: |
+          bun run build
+          bun run test
 
-      - name: Generate Android project
-        run: bunx cap add android
-
-      - name: Generate iOS project
-        run: bunx cap add ios
-
-      - name: Register native OAuth deep-link URL scheme
-        run: node scripts/configure-native-deep-links.mjs
-
-      - name: Sync web assets and native plugins
+      - name: Sync checked-in native projects
         run: bunx cap sync
+
+      - name: Ensure native OAuth callback schemes are registered
+        run: |
+          node scripts/configure-native-deep-links.mjs
+          grep -q 'android:scheme="com.tart"' android/app/src/main/AndroidManifest.xml
+          grep -q '<string>com.tart</string>' ios/App/App/Info.plist
 
       - name: Build Android debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
       - name: Build iOS simulator app
-        run: >-
-          xcodebuild -workspace ios/App/App.xcworkspace
-          -scheme App
-          -sdk iphonesimulator
-          -configuration Debug
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          build
-
-      - name: Commit generated native projects and lockfiles
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json bun.lock package-lock.json android ios
-          if git diff --cached --quiet; then
-            echo "No generated native changes to commit."
+          if [ -d ios/App/App.xcworkspace ]; then
+            xcodebuild -workspace ios/App/App.xcworkspace \
+              -scheme App -sdk iphonesimulator -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
           else
-            git commit -m "chore: scaffold Tart Android and iOS projects [skip ci]"
-            git push origin HEAD:native-release-foundation-2026-12-06
+            xcodebuild -project ios/App/App.xcodeproj \
+              -scheme App -sdk iphonesimulator -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
           fi
