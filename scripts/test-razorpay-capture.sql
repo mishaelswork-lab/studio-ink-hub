@@ -18,12 +18,13 @@ insert into public.payments(id,booking_id,provider,provider_order_id,amount_mino
  ('40000000-0000-4000-8000-000000000004',null,'razorpay','order_membership',99900,'INR','created','10000000-0000-4000-8000-000000000014',null,'membership'),
  ('40000000-0000-4000-8000-000000000005',null,'razorpay','order_boost',25000,'INR','created','10000000-0000-4000-8000-000000000015','20000000-0000-4000-8000-000000000002','featured_boost');
 -- Function must reject non-service callers.
+select set_config('request.jwt.claim.role','authenticated',false);
+do $
 begin
- perform set_config('request.jwt.claim.role','authenticated',true);
  perform public.finalize_razorpay_payment('40000000-0000-4000-8000-000000000003','pay_denied','sig');
  raise exception 'authenticated role unexpectedly finalized payment';
 exception when insufficient_privilege then null;
-end;
+end $;
 select set_config('request.jwt.claim.role','service_role',false);
 -- Expired hold: failure must leave payment and booking unchanged.
 do $$
