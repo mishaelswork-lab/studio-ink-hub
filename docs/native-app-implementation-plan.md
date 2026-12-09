@@ -157,3 +157,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - The CI Edge Function type-check list explicitly includes `delete-account/index.ts`.
 
 - CI's full historical migration replay is intentionally not used for the new feature test because the repository baseline omits schema objects already present in hosted Tartspace. The isolated PostgreSQL/Supabase fixture instead exercises the new migration and the account-deletion/evidence paths without touching the hosted project.
+
+- CI pins the Supabase CLI to stable 3.5.0 via setup-cli v3, avoiding the GitHub-release API lookup rate limit encountered with an unpinned `latest` install.
