@@ -170,6 +170,10 @@ begin
     raise exception 'Reported message not found' using errcode = '23503';
   end if;
 
+  if v_message.sender_id = new.reporter_id then
+    raise exception 'You cannot report your own message' using errcode = '42501';
+  end if;
+
   v_conversation_id := v_message.conversation_id;
 
   if not exists (
