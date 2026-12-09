@@ -70,7 +70,7 @@ jobs:
             supabase/functions/notify-new-message/index.ts \
             supabase/functions/verify-admin/index.ts \
             supabase/functions/public-artist-discovery/index.ts \
-            supabase/functions/verify-razorpay-payment/index.ts \\
+            supabase/functions/verify-razorpay-payment/index.ts \
             supabase/functions/delete-account/index.ts
 
       - name: Unit tests
