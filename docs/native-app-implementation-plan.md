@@ -165,3 +165,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Fixed the Deno CI command continuation so the delete-account Edge Function is passed as a source file to `deno check` rather than interpreted as a standalone shell token.
 
 - Database verification now starts only the disposable local Postgres service (`supabase db start`) and bootstraps the minimal Auth roles/schema in a fixture, avoiding automatic replay of the incomplete historical migration chain and avoiding unnecessary Supabase service containers.
+
+- The migration smoke test now uses a single ephemeral PostgreSQL 17 GitHub Actions service container. The fixture supplies only the Supabase Auth roles/schema needed for the migration; no hosted Supabase project, Supabase CLI stack, or paid branch is involved.
