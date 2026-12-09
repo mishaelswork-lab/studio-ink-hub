@@ -1,5 +1,31 @@
 -- Minimal schema fixture matching the live Tartspace columns used directly by
 -- the account-reference/evidence migration. This is an isolated local CI database.
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then execute 'create role anon nologin'; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'create role authenticated nologin'; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then execute 'create role service_role nologin bypassrls'; end if;
+end
+$roles$;
+
+create schema if not exists auth;
+create table if not exists auth.users (
+  id uuid primary key,
+  created_at timestamptz not null default now(),
+  aud text,
+  role text,
+  email text unique,
+  encrypted_password text,
+  raw_app_meta_data jsonb not null default '{}'::jsonb,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
+);
+create or replace function auth.uid()
+returns uuid language sql stable as $auth_uid$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$auth_uid$;
+grant usage on schema auth to authenticated, service_role;
+grant execute on function auth.uid() to authenticated, service_role;
+
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
