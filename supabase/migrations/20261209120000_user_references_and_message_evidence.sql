@@ -12,12 +12,13 @@ create table if not exists private.user_reference_map (
   created_at timestamptz not null default now()
 );
 
-revoke all on schema private from public, anon, authenticated;
+-- Preserve existing private-schema function access used by messaging RLS policies.
+-- Grant the worker role schema usage, but restrict only the new tables/sequences.
 grant usage on schema private to service_role;
-revoke all on all tables in schema private from public, anon, authenticated;
-grant all on all tables in schema private to service_role;
-revoke all on all sequences in schema private from public, anon, authenticated;
-grant usage, select on all sequences in schema private to service_role;
+revoke all on private.user_reference_map from public, anon, authenticated;
+grant all on private.user_reference_map to service_role;
+revoke all on sequence private.artspace_user_ref_seq from public, anon, authenticated;
+grant usage, select on sequence private.artspace_user_ref_seq to service_role;
 
 create or replace function private.assign_artspace_user_reference()
 returns trigger
