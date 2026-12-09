@@ -1,0 +1,42 @@
+name: SECURITY DEFINER permission tests
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-release-foundation-2026-12-06
+    paths:
+      - supabase/migrations/20261209150000_harden_security_definer_permissions.sql
+      - scripts/test-security-definer-fixture.sql
+      - scripts/test-security-definer-permissions.sql
+      - .github/workflows/security-definer-tests.yml
+permissions:
+  contents: read
+jobs:
+  permission-tests:
+    name: Ephemeral PostgreSQL customer artist admin permission tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: native-release-foundation-2026-12-06
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare isolated security fixture
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-security-definer-fixture.sql
+      - name: Run customer, artist and admin tests
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-security-definer-permissions.sql
