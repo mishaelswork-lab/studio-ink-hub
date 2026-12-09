@@ -63,6 +63,8 @@ const AdminPanel = () => {
   const [reviewMedia, setReviewMedia] = useState<Record<string, ReviewMediaItem[]>>({});
   const [pendingPortfolioMedia, setPendingPortfolioMedia] = useState<Record<string, ReviewMediaItem[]>>({});
   const [adminNote, setAdminNote] = useState<Record<string, string>>({});
+  const [messageEvidence, setMessageEvidence] = useState<{ reportId: string; payload: Json } | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState<string | null>(null);
   const [rejectDialog, setRejectDialog] = useState<{ id: string; caption: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [artistRejectDialog, setArtistRejectDialog] = useState<{ id: string; name: string } | null>(null);
@@ -289,6 +291,17 @@ const AdminPanel = () => {
     if (error) { toast.error(error.message || "Could not update featured placement"); return; }
     toast.success(active ? "Featured placement paused" : "Featured placement resumed for 30 days");
     await fetchData();
+  };
+
+  const viewMessageEvidence = async (reportId: string) => {
+    setEvidenceLoading(reportId);
+    const { data, error } = await supabase.rpc("admin_get_message_report_evidence", { p_report_id: reportId });
+    setEvidenceLoading(null);
+    if (error || !data) {
+      toast.error("Could not load preserved message evidence.");
+      return;
+    }
+    setMessageEvidence({ reportId, payload: data as Json });
   };
 
   const handleContentReport = async (r: ContentReportRow, action: "remove" | "dismiss") => {
@@ -668,6 +681,13 @@ const AdminPanel = () => {
                       </div>
                       <span className={`text-xs px-2 py-1 rounded-full capitalize ${r.status === "resolved" ? "bg-emerald-500/10 text-emerald-400" : r.status === "dismissed" ? "bg-muted text-muted-foreground" : "bg-gold/10 text-gold"}`}>{r.status}</span>
                     </div>
+                    {r.content_type === "message" && (
+                      <div className="mt-3">
+                        <Button size="sm" variant="outline" onClick={() => void viewMessageEvidence(r.id)} disabled={evidenceLoading === r.id}>
+                          {evidenceLoading === r.id ? "Loading evidence…" : "View preserved chat evidence"}
+                        </Button>
+                      </div>
+                    )}
                     {r.status === "pending" && (
                       <div className="mt-3 space-y-2">
                         <Textarea value={adminNote[r.id] || ""} onChange={(e) => setAdminNote(p => ({ ...p, [r.id]: e.target.value }))} placeholder="Internal note (optional)" className="bg-secondary border-border min-h-[50px] text-sm" />
@@ -692,6 +712,18 @@ const AdminPanel = () => {
             )}
           </div>
         )}
+
+        <Dialog open={!!messageEvidence} onOpenChange={(open) => { if (!open) setMessageEvidence(null); }}>
+          <DialogContent className="bg-card border-border max-w-2xl">
+            <DialogHeader><DialogTitle className="font-heading text-foreground">Preserved message evidence</DialogTitle></DialogHeader>
+            {messageEvidence && (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">Access is recorded in the admin audit log. Handle this material as confidential case evidence.</p>
+                <pre className="max-h-[60vh] overflow-auto rounded-md bg-secondary p-3 text-xs whitespace-pre-wrap break-words">{JSON.stringify(messageEvidence.payload, null, 2)}</pre>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {activeTab === "audit" && (
           <div>

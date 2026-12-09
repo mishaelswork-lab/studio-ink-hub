@@ -1,6 +1,5 @@
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
-
-const VAPID_PUBLIC = "BNH8yX6q8gYx-PLACEHOLDER"; // injected at runtime via env, see useEnsurePush
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -10,15 +9,24 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 export async function registerPush(userId: string): Promise<boolean> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
-  try {
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    const perm = await Notification.requestPermission();
-    if (perm !== "granted") return false;
+  // Browser PushManager subscriptions are not native APNs/FCM registrations.
+  if (Capacitor.isNativePlatform()) return false;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return false;
 
-    // Fetch VAPID public key from edge function (so we don't hardcode)
-    const { data: keyData } = await supabase.functions.invoke("get-vapid-key");
-    const publicKey = keyData?.publicKey || VAPID_PUBLIC;
+  try {
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user || user.id !== userId) return false;
+
+    const { data: keyData, error: keyError } = await supabase.functions.invoke("get-vapid-key");
+    const publicKey = typeof keyData?.publicKey === "string" ? keyData.publicKey : "";
+    if (keyError || !publicKey) {
+      console.warn("Web push is not configured: VAPID public key is unavailable.");
+      return false;
+    }
+
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return false;
 
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -27,14 +35,20 @@ export async function registerPush(userId: string): Promise<boolean> {
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
     }
+
     const json = sub.toJSON();
-    await supabase.from("push_subscriptions").upsert({
-      user_id: userId,
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!p256dh || !auth) throw new Error("Browser returned an incomplete push subscription.");
+
+    const { error: saveError } = await supabase.from("push_subscriptions").upsert({
+      user_id: user.id,
       endpoint: sub.endpoint,
-      p256dh: json.keys?.p256dh ?? "",
-      auth: json.keys?.auth ?? "",
+      p256dh,
+      auth,
       user_agent: navigator.userAgent,
     }, { onConflict: "endpoint" });
+    if (saveError) throw saveError;
     return true;
   } catch (e) {
     console.warn("Push registration failed", e);

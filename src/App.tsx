@@ -1,6 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -50,6 +52,40 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { StartupSplash } from "@/components/StartupSplash";
 const PageFallback = () => <QuotesLoader fullScreen />;
 
+/** Keep Android hardware-back navigation inside the React Router history. */
+const NativeBackButtonHandler = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = useRef(location.pathname);
+  currentPath.current = location.pathname;
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let listener: { remove: () => Promise<void> } | undefined;
+
+    void CapacitorApp.addListener("backButton", ({ canGoBack }) => {
+      if (canGoBack && window.history.length > 1) {
+        navigate(-1);
+      } else if (currentPath.current !== "/") {
+        navigate("/", { replace: true });
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    }).then(handle => {
+      if (active) listener = handle;
+      else void handle.remove();
+    });
+
+    return () => {
+      active = false;
+      void listener?.remove();
+    };
+  }, [navigate]);
+
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -57,6 +93,7 @@ const App = () => (
       <Sonner />
       <StartupSplash />
       <BrowserRouter>
+        <NativeBackButtonHandler />
         <AuthProvider>
           <Suspense fallback={<PageFallback />}>
             <Routes>

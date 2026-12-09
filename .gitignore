@@ -26,3 +26,13 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Capacitor native build outputs and local machine settings
+android/.gradle/
+android/local.properties
+android/**/build/
+android/build/
+ios/App/Pods/
+ios/App/DerivedData/
+ios/App/xcuserdata/
+ios/App/*.xcworkspace/xcuserdata/

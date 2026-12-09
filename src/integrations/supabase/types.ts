@@ -318,6 +318,8 @@ export type Database = {
           created_at: string | null
           currency: string | null
           customer_id: string | null
+          customer_reference_code: string | null
+          artist_reference_code: string | null
           design_request_id: string | null
           ends_at: string
           hold_expires_at: string | null
@@ -334,6 +336,8 @@ export type Database = {
           created_at?: string | null
           currency?: string | null
           customer_id?: string | null
+          customer_reference_code?: string | null
+          artist_reference_code?: string | null
           design_request_id?: string | null
           ends_at: string
           hold_expires_at?: string | null
@@ -860,6 +864,8 @@ export type Database = {
           created_at: string | null
           currency: string
           customer_id: string | null
+          customer_reference_code: string | null
+          artist_reference_code: string | null
           id: string
           metadata: NonNullable<Json>
           payment_type: string | null
@@ -877,6 +883,8 @@ export type Database = {
           created_at?: string | null
           currency: string
           customer_id?: string | null
+          customer_reference_code?: string | null
+          artist_reference_code?: string | null
           id?: string
           metadata?: NonNullable<Json>
           payment_type?: string | null
@@ -1516,7 +1524,11 @@ export type Database = {
         Returns: boolean
       }
       is_artist_blocked: { Args: { p_artist_id: string }; Returns: boolean }
-      prepare_account_deletion: { Args: { p_user_id: string }; Returns: Json }
+      prepare_account_deletion: { Args: { p_user_id: string }; Returns: Json },
+      admin_get_message_report_evidence: {
+        Args: { p_report_id: string }
+        Returns: Json
+      }
       start_consultation: {
         Args: {
           p_artist_id: string

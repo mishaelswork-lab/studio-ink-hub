@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { isNativePlatform, startNativeOAuth } from "@/lib/nativeOAuth";
 import { guardedSignIn, guardedSendOtp, guardedVerifyOtp } from "@/lib/authGuard";
 
 // Accept only same-origin relative paths as the post-login redirect target.
@@ -31,6 +32,11 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextPath = safeNext(searchParams.get("next"));
+
+  useEffect(() => {
+    const authError = searchParams.get("native_oauth_error");
+    if (authError) toast.error(authError);
+  }, [searchParams]);
 
   // Route artists straight to /artist-dashboard, everyone else to /dashboard —
   // unless a `next` param is present (e.g. OAuth consent), in which case honor it.
@@ -119,22 +125,31 @@ const LoginPage = () => {
     }
   };
 
-  const handleOAuth = async (provider: "google" | "apple") => {
+  const handleOAuth = async (provider: "google" | "apple" | "facebook") => {
     setLoading(true);
     try {
+      if (isNativePlatform()) {
+        await startNativeOAuth(provider, nextPath ?? "/dashboard");
+        return;
+      }
+      if (provider === "facebook") {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "facebook",
+          options: { redirectTo: window.location.origin + (nextPath ?? "/dashboard") },
+        });
+        if (error) throw error;
+        return;
+      }
       const result = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: window.location.origin + (nextPath ?? ""),
       });
-      if (result.error) {
-        toast.error("Sign-in failed");
-        setLoading(false);
-        return;
-      }
+      if (result.error) throw result.error;
       if (result.redirected) return;
       toast.success("Welcome!");
       await routeAfterLogin();
     } catch (error: unknown) {
       toast.error(errorMessage(error, "Sign-in failed"));
+    } finally {
       setLoading(false);
     }
   };
@@ -152,7 +167,14 @@ const LoginPage = () => {
             <p className="text-muted-foreground text-sm">{isSignUp ? "Create your account" : "Sign in to your account"}</p>
           </div>
 
-          {/* Divider */}
+          <div className="space-y-2 mb-5">
+            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("google")} disabled={loading}>
+              Continue with Google
+            </Button>
+            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("facebook")} disabled={loading}>
+              Continue with Facebook
+            </Button>
+          </div>
 
           {/* Divider */}
           <div className="flex items-center gap-3 mb-4">
