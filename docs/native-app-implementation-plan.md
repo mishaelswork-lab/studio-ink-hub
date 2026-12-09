@@ -163,3 +163,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Corrected the base CI workflow so Bun continues to use its own `latest` channel while Supabase CLI is pinned separately to 3.5.0.
 
 - Fixed the Deno CI command continuation so the delete-account Edge Function is passed as a source file to `deno check` rather than interpreted as a standalone shell token.
+
+- Database verification now starts only the disposable local Postgres service (`supabase db start`) and bootstraps the minimal Auth roles/schema in a fixture, avoiding automatic replay of the incomplete historical migration chain and avoiding unnecessary Supabase service containers.
