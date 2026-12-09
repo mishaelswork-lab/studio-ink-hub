@@ -28,8 +28,9 @@ grant execute on function public.is_artist_blocked(uuid) to authenticated, servi
 grant execute on function public.toggle_artist_block(uuid) to authenticated, service_role;
 
 do $acl$
-declare sig text;
-declare signatures text[] := array[
+declare
+ sig text;
+ signatures text[] := array[
  'public.admin_review_artist(uuid,text,text)',
  'public.admin_review_reel(uuid,text,text)',
  'public.admin_write_audit(text,text,uuid,text,jsonb)',
