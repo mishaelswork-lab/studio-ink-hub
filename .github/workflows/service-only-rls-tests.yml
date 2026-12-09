@@ -1,0 +1,44 @@
+name: Service-only RLS policy tests
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-release-foundation-2026-12-06
+    paths:
+      - supabase/migrations/20261209140000_service_only_rls_policies.sql
+      - scripts/test-service-only-rls-fixture.sql
+      - scripts/test-service-only-rls.sql
+      - .github/workflows/service-only-rls-tests.yml
+permissions:
+  contents: read
+jobs:
+  service-only-rls:
+    name: Ephemeral PostgreSQL service-only RLS tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: native-release-foundation-2026-12-06
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare isolated schema
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-service-only-rls-fixture.sql
+      - name: Apply restrictive RLS policies
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261209140000_service_only_rls_policies.sql
+      - name: Verify client denial and backend access
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-service-only-rls.sql
