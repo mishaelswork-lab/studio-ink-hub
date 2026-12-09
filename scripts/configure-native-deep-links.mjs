@@ -14,7 +14,8 @@ async function readRequired(path) {
 
 async function configureAndroid() {
   let xml = await readRequired(androidManifestPath);
-  if (!xml.includes('android:scheme="com.tart"')) {
+  const callbackData = 'android:scheme="com.tart" android:host="auth" android:path="/callback"';
+  if (!xml.includes(callbackData)) {
     const activityClose = xml.indexOf('</activity>');
     if (activityClose === -1) throw new Error('Could not find MainActivity closing activity tag in AndroidManifest.xml.');
 
@@ -23,7 +24,7 @@ async function configureAndroid() {
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${scheme}" android:host="auth" android:path="/callback" />
+                <data ${callbackData} />
             </intent-filter>
 `;
     xml = xml.slice(0, activityClose) + intentFilter + xml.slice(activityClose);
@@ -33,23 +34,29 @@ async function configureAndroid() {
 
 async function configureIos() {
   let plist = await readRequired(iosInfoPlistPath);
-  if (!plist.includes('<key>CFBundleURLTypes</key>')) {
-    const rootDictClose = plist.lastIndexOf('</dict>');
-    if (rootDictClose === -1) throw new Error('Could not find root dict in iOS Info.plist.');
-
-    const urlTypes = `\t<key>CFBundleURLTypes</key>
-\t<array>
-\t\t<dict>
-\t\t\t<key>CFBundleURLName</key>
-\t\t\t<string>${scheme}</string>
-\t\t\t<key>CFBundleURLSchemes</key>
-\t\t\t<array>
-\t\t\t\t<string>${scheme}</string>
-\t\t\t</array>
-\t\t</dict>
-\t</array>
+  if (!plist.includes(`<string>${scheme}</string>`)) {
+    const urlEntry = `\\t\\t<dict>
+\\t\\t\\t<key>CFBundleURLName</key>
+\\t\\t\\t<string>${scheme}</string>
+\\t\\t\\t<key>CFBundleURLSchemes</key>
+\\t\\t\\t<array>
+\\t\\t\\t\\t<string>${scheme}</string>
+\\t\\t\\t</array>
+\\t\\t</dict>
 `;
-    plist = plist.slice(0, rootDictClose) + urlTypes + plist.slice(rootDictClose);
+    const match = plist.match(/(<key>CFBundleURLTypes<\\/key>\\s*<array>)([\\s\\S]*?)(<\\/array>)/);
+    if (match) {
+      const insertAt = match.index + match[1].length + match[2].length;
+      plist = plist.slice(0, insertAt) + urlEntry + plist.slice(insertAt);
+    } else {
+      const rootDictClose = plist.lastIndexOf('</dict>');
+      if (rootDictClose === -1) throw new Error('Could not find root dict in iOS Info.plist.');
+      const urlTypes = `\\t<key>CFBundleURLTypes</key>
+\\t<array>
+${urlEntry}\\t</array>
+`;
+      plist = plist.slice(0, rootDictClose) + urlTypes + plist.slice(rootDictClose);
+    }
     await writeFile(iosInfoPlistPath, plist);
   }
 }
