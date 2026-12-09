@@ -4,7 +4,7 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
 create table public.profiles (
-  id uuid primary key,
+  id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Test user',
   avatar_url text,
   city text,
@@ -35,7 +35,7 @@ create table public.artists (
 
 create table public.bookings (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null,
+  customer_id uuid,
   artist_id uuid not null,
   design_request_id uuid,
   status text not null default 'pending'
@@ -61,7 +61,7 @@ create table public.content_reports (
 
 create table public.conversations (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid,
+  customer_id uuid references public.profiles(id) on delete set null,
   artist_id uuid
 );
 
@@ -88,6 +88,26 @@ create table public.admin_audit_log (
   reason text,
   metadata jsonb not null default '{}'::jsonb
 );
+
+
+create table public.design_requests (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid,
+  artist_id uuid,
+  design_id uuid,
+  reel_url text
+);
+create table public.saved_designs (user_id uuid, design_id uuid);
+create table public.reviews (id uuid primary key default gen_random_uuid(), customer_id uuid);
+create table public.user_blocks (blocker_id uuid, blocked_id uuid);
+create table public.push_subscriptions (user_id uuid);
+create table public.artist_certifications (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.portfolio_items (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.reels (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.designs (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.artist_availability (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.availability_exceptions (id uuid primary key default gen_random_uuid(), artist_id uuid);
+create table public.featured_artists (id uuid primary key default gen_random_uuid(), artist_id uuid, active boolean not null default true);
 
 create or replace function public.has_role(p_user_id uuid, p_role text)
 returns boolean language sql stable as $$
