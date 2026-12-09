@@ -161,3 +161,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - CI pins the Supabase CLI to stable 3.5.0 via setup-cli v3, avoiding the GitHub-release API lookup rate limit encountered with an unpinned `latest` install.
 
 - Corrected the base CI workflow so Bun continues to use its own `latest` channel while Supabase CLI is pinned separately to 3.5.0.
+
+- Fixed the Deno CI command continuation so the delete-account Edge Function is passed as a source file to `deno check` rather than interpreted as a standalone shell token.
