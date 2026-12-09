@@ -203,7 +203,7 @@ begin
     limit 11
   ) ctx;
 
-  v_hash := encode(digest(convert_to(v_snapshot::text, 'UTF8'), 'sha256'), 'hex');
+  v_hash := encode(extensions.digest(convert_to(v_snapshot::text, 'UTF8'), 'sha256'), 'hex');
 
   insert into private.message_report_evidence(
     report_id, conversation_id, reported_message_id,
