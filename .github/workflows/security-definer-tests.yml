@@ -8,6 +8,7 @@ on:
       - supabase/migrations/20261209150000_harden_security_definer_permissions.sql
       - scripts/test-security-definer-fixture.sql
       - scripts/test-security-definer-permissions.sql
+      - scripts/test-security-definer-acl.sql
       - .github/workflows/security-definer-tests.yml
 permissions:
   contents: read
@@ -38,5 +39,7 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Prepare isolated security fixture
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-security-definer-fixture.sql
+      - name: Verify PUBLIC and anon are denied while authenticated/service_role are retained
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-security-definer-acl.sql
       - name: Run customer, artist and admin tests
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-security-definer-permissions.sql
