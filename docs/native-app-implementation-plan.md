@@ -167,3 +167,5 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - Database verification now starts only the disposable local Postgres service (`supabase db start`) and bootstraps the minimal Auth roles/schema in a fixture, avoiding automatic replay of the incomplete historical migration chain and avoiding unnecessary Supabase service containers.
 
 - The migration smoke test now uses a single ephemeral PostgreSQL 17 GitHub Actions service container. The fixture supplies only the Supabase Auth roles/schema needed for the migration; no hosted Supabase project, Supabase CLI stack, or paid branch is involved.
+
+- The first isolated Postgres execution applied the migration successfully; the behavioral test exposed a missing `updated_at` column in the local Auth fixture. The fixture has been corrected to match the insert shape used by the test.
