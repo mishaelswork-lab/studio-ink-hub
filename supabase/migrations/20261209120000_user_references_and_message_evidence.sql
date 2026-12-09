@@ -331,3 +331,54 @@ $$;
 
 revoke all on function public.prepare_account_deletion(uuid) from public, anon;
 grant execute on function public.prepare_account_deletion(uuid) to service_role;
+
+
+-- Moderators may view preserved evidence only through an audited, role-checked RPC.
+create or replace function public.admin_get_message_report_evidence(p_report_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $$
+declare
+  v_evidence private.message_report_evidence%rowtype;
+begin
+  if auth.uid() is null or not public.has_role(auth.uid(), 'admin') then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  select * into v_evidence
+  from private.message_report_evidence
+  where report_id = p_report_id;
+
+  if not found then
+    raise exception 'Message report evidence not found' using errcode = 'P0002';
+  end if;
+
+  insert into public.admin_audit_log(admin_id, action, target_type, target_id, reason, metadata)
+  values (
+    auth.uid(),
+    'view_message_report_evidence',
+    'content_report',
+    p_report_id,
+    'Moderator evidence review',
+    jsonb_build_object('evidence_id', v_evidence.id, 'evidence_sha256', v_evidence.evidence_sha256)
+  );
+
+  return jsonb_build_object(
+    'report_id', v_evidence.report_id,
+    'conversation_id', v_evidence.conversation_id,
+    'reported_message_id', v_evidence.reported_message_id,
+    'reporter_reference_code', v_evidence.reporter_reference_code,
+    'sender_reference_code', v_evidence.sender_reference_code,
+    'evidence_snapshot', v_evidence.evidence_snapshot,
+    'evidence_sha256', v_evidence.evidence_sha256,
+    'captured_at', v_evidence.captured_at,
+    'retention_hold', v_evidence.retention_hold,
+    'retention_until', v_evidence.retention_until
+  );
+end;
+$$;
+
+revoke all on function public.admin_get_message_report_evidence(uuid) from public, anon;
+grant execute on function public.admin_get_message_report_evidence(uuid) to authenticated;
