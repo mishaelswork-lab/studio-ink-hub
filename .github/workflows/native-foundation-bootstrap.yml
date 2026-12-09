@@ -44,9 +44,9 @@ jobs:
           ref: native-release-foundation-2026-12-06
 
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 3.5.0
 
       - name: Start disposable local Supabase stack
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,supavisor
