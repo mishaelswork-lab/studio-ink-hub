@@ -107,6 +107,7 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] Added explicit PUBLIC/anon revokes while retaining authenticated/service_role execution for the 13 functions.
 - [x] Added admin self-review and self-reel-moderation denial to the staged migration.
 - [x] Customer/artist/admin isolated permission regression tests passed for admin_review_artist, admin_review_reel, admin_write_audit, has_role and toggle_artist_block.
+- [x] Expanded ACL test verified PUBLIC/anon denied and authenticated/service_role retained for all 13 SECURITY DEFINER signatures (run 48251919669).
 - [x] Added restrictive deny-client RLS policies for artist_leads, availability_exceptions, instagram_connections and instagram_oauth_states; isolated PostgreSQL 17 regression test passed.
 - [x] Razorpay isolated capture migration tests passed for expiry, overlap, rollback, idempotency and entitlements.
 - [x] Razorpay concurrent booking-conflict and duplicate-callback tests passed.
