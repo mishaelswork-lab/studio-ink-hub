@@ -53,3 +53,10 @@ The separate service-only RLS test verifies restrictive deny policies on artist_
 - Direct frontend callsites were found for eight functions. No direct callsite was found for get_my_artist_profile, is_artist_blocked, or toggle_artist_block in the inspected source files. has_role is heavily used by database policies/triggers.
 - Browser tests with real customer, artist and admin accounts are still required.
 - Do not deploy these migrations until the complete permission and payment regression package is reviewed and approved.
+
+
+## Additional live RLS checks
+
+- user_roles: authenticated has SELECT only, scoped to auth.uid(); no authenticated INSERT, UPDATE or DELETE grant was found. Role assignment is therefore not self-service through the table.
+- admin_audit_log: authenticated SELECT policy is admin-only. The table's audit read policy does not expose records to ordinary customers/artists.
+- user_blocks: SELECT, INSERT and DELETE policies are all scoped to blocker_id=auth.uid(). The frontend useBlock hook writes directly through these policies, and cannot create/delete another user's block relationships.
