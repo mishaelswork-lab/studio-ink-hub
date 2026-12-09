@@ -62,8 +62,7 @@ export const ReportDialog = ({ open, onOpenChange, contentType, contentId, label
         </DialogHeader>
         <div className="space-y-3 mt-1">
           <p className="text-muted-foreground text-xs">
-            Tart has zero tolerance for objectionable content or abusive users. Reports are reviewed
-            within 24 hours and offending content is removed.
+            Report messages that are abusive, threatening, fraudulent, exploitative or otherwise unsafe. When a chat message is reported, the relevant conversation context is preserved in a restricted evidence record for authorised review, including if an account is later deleted.
           </p>
           <div className="space-y-1.5">
             {REASONS.map(r => (
