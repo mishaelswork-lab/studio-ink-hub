@@ -9,6 +9,9 @@ on:
       - scripts/test-razorpay-capture-fixture.sql
       - scripts/test-razorpay-capture.sql
       - scripts/test-razorpay-capture-concurrency.sh
+      - supabase/functions/_shared/razorpay.ts
+      - supabase/functions/_shared/razorpay.test.ts
+      - supabase/functions/verify-razorpay-payment/index.ts
       - .github/workflows/razorpay-capture-tests.yml
 permissions:
   contents: read
@@ -45,3 +48,11 @@ jobs:
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-razorpay-capture.sql
       - name: Test concurrent booking conflict and duplicate callbacks
         run: bash scripts/test-razorpay-capture-concurrency.sh
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test Razorpay signature and gateway validation
+        run: deno test supabase/functions/_shared/razorpay.test.ts
+      - name: Type-check Razorpay verification function
+        run: deno check supabase/functions/verify-razorpay-payment/index.ts
