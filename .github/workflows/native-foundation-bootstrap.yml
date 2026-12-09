@@ -35,21 +35,31 @@ concurrency:
 
 jobs:
   database-migration-test:
-    name: Ephemeral Supabase migration and security smoke test
+    name: Ephemeral PostgreSQL migration and security smoke test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out native branch
         uses: actions/checkout@v4
         with:
           ref: native-release-foundation-2026-12-06
 
-      - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v3
-        with:
-          version: 3.5.0
-
-      - name: Start disposable local Supabase stack
-        run: supabase db start
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
 
       - name: Prepare isolated schema fixture
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-account-deletion-evidence-fixture.sql
