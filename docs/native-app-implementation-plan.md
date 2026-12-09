@@ -101,3 +101,11 @@ Verified on `launch-readiness-reconciled-2026-12-05`:
 - No production migrations, Edge Function deployments, PR merges, payments, DNS changes, signing, or store submissions were performed.
 
 - CI audit found the launch-branch workflow explicitly skipped the `quality` job for native PRs; once generated native projects existed, the bootstrap job skipped too, leaving later source changes without lint/typecheck/unit-test coverage. Removed that exclusion on the launch branch (commit `c09544a`) so native PR changes receive the normal quality checks as well as native build checks.
+
+## Remaining P1/P2 owner-gated work — 9 December 2026
+
+- Artist self-registration is not implemented in this branch: artists are currently created through the admin-only `admin-add-artist` flow, then sign in and complete their pending profile. The product brief expects artist self-registration; a secure self-application flow must be added before public launch if that remains the requirement.
+- Account deletion cannot be safely patched as a simple table-name substitution. The live schema retains artist rows through bookings, payments, conversations, designs and portfolio foreign keys. The redesign needs a transactional database cleanup plus storage cleanup, preserving financial/dispute evidence and explicitly defining what happens to artist identity, portfolio media, reviews and conversation history.
+- Native push is blocked on owner-controlled Firebase and Apple Developer configuration. Existing browser Web Push has been hardened, but native APNs/FCM delivery is not implemented.
+- Latest run #1146 on the current PR head skipped quality checks because the base workflow excluded the native branch; the native bootstrap also skipped because generated projects already exist. The base workflow exclusion has now been removed in launch-branch commit `c09544a`. A fresh PR run using that updated base workflow is still required to verify the latest source changes.
+- The physical-device camera/photo picker, background/resume, OAuth callback, push, uploads, and navigation journeys remain untested. Simulator/build success is not device QA.
