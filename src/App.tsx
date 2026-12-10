@@ -35,6 +35,7 @@ const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/legal/TermsOfService"));
 const GrievancePolicy = lazy(() => import("./pages/legal/GrievancePolicy"));
+const AccountDeletionRequest = lazy(() => import("./pages/AccountDeletionRequest"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -119,6 +120,7 @@ const App = () => (
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/grievance" element={<GrievancePolicy />} />
+              <Route path="/delete-account" element={<AccountDeletionRequest />} />
               {import.meta.env.DEV && <Route path="/staging-check" element={<StagingCheck />} />}
               <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
               <Route path="*" element={<NotFound />} />
