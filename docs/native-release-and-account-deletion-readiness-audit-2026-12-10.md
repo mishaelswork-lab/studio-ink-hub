@@ -188,3 +188,34 @@ Official source: https://support.google.com/googleplay/android-developer/answer/
 Apple requires the privacy policy to explain collection, third-party sharing, retention/deletion, and how users revoke consent/request deletion. Google Play requires necessary retention practices to be clearly disclosed. The current policy and actual deletion implementation diverge as described above. Do not submit store privacy declarations or publish a revised retention statement until the actual retention design and legal basis are approved and implemented.
 
 Google Play official source: https://support.google.com/googleplay/android-developer/answer/10144311
+
+
+## Follow-up implementation — external account deletion request resource
+
+Added public route `/delete-account` via `src/pages/AccountDeletionRequest.tsx` and registered it in `src/App.tsx`.
+
+The page:
+- Is publicly accessible and does not require an app session to view.
+- Provides an email-based deletion request path using the existing support contact.
+- Instructs users to send from their registered email and explains that ownership verification is required.
+- Explicitly tells users not to send passwords, OTPs, or payment credentials.
+- Explains that requests are not automatically actioned and that booking/payment/dispute/safety/legal retention needs review.
+- Links signed-in users to the in-app profile deletion control.
+
+**Safety limitation:** this is a request-intake page, not an automated deletion endpoint. The live deletion function currently conflicts with the approved evidence-retention design. Do not represent the page as an automated deletion workflow or enter its URL in Play Console until the deletion backend is corrected, support ownership-verification operations are documented, and the page is tested on the public production domain. The page is currently on an unmerged audit branch only.
+
+### Apple token revocation — implementation blocker
+
+The current client-side native OAuth helper exchanges the authorization code for a Supabase session but does not persist an Apple refresh token for later revocation. The current delete-account Edge Function only calls Supabase Auth admin deleteUser. No Apple revoke-token API call is present.
+
+Do not attempt to revoke using an ID token or assume deleting the Supabase identity revokes the Apple authorization. A safe implementation needs a supported, server-side token custody flow (short-lived transfer of the Apple refresh token to a protected backend store, encryption at rest, strict user binding, one-time use, and deletion after revocation), plus an Apple client-secret JWT signed with the configured Sign in with Apple key. The key ID, team ID, private key, client identifier, and secret rotation process must be configured as server-side secrets. Never expose the private key or refresh token to browser logs, analytics, or source control.
+
+Owner action required: confirm the Apple Developer Sign in with Apple configuration and authorize adding the necessary server-side secrets through the secure dashboard. Do not send private keys or tokens in chat. This cannot be fully implemented or verified using repository changes alone.
+
+### Validation status
+
+- Static source review confirms `/delete-account` is a public route and the page links to the existing support email.
+- No public production deployment or Play Console URL update was performed.
+- No automated deletion request or account deletion was run.
+- No Apple token was captured, stored, or revoked.
+- CI/build status for the latest branch commit has not yet been confirmed.
