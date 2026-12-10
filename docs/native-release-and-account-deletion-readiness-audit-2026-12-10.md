@@ -1,0 +1,117 @@
+# Native release and account-deletion readiness audit — 10 December 2026
+
+Target: Tartspace Supabase project `ufvabnxcpxhusbdgunmb`
+Repository: `mishaelswork-lab/studio-ink-hub`
+Audit branch: `audit/native-release-readiness-2026-12-10`
+Base: `native-release-foundation-2026-12-06`
+
+Scope: read-only review of native configuration, OAuth wiring, account deletion implementation, privacy disclosures, and current Supabase advisor warnings. No production writes, migrations, deployments, secrets changes, or payment actions were performed.
+
+## Executive summary
+
+The native foundation is present and prior CI verified Android debug and iOS simulator builds. This audit identified several items that should be closed before store submission or real customer onboarding.
+
+## P1 — Account deletion does not match the approved evidence-retention design
+
+### Live production behaviour (read-only function-definition inspection)
+
+The currently deployed `public.prepare_account_deletion(p_user_id uuid)`:
+
+- Deletes all messages in conversations involving the user or their artist profile.
+- Deletes those conversations.
+- Does not preserve reported-message snapshots or attachment evidence.
+- Nulls booking and payment customer IDs but does not attach durable `TART-##########` reference codes.
+- Does not use a private user-reference map.
+
+The live schema inspection also found no `public.user_reference_map` table and no reference-code columns on `bookings` or `payments`. The durable reference/evidence implementation exists only in the staged migration package and has not been applied.
+
+This conflicts with the previously approved product requirement to preserve reported/legally relevant evidence and retain booking/payment records under a unique ArtSpace reference.
+
+**Risk:** account deletion can destroy reported conversation evidence and remove the link needed for later lawful record retrieval.
+
+**Required before launch:** reconcile and test the staged migration against the exact live schema; verify report/message/attachment relationships, unique reference allocation, role-limited evidence retrieval, audit trails, and deletion ordering. Keep the migration unapplied until owner approval. Do not run account deletion against production as a test.
+
+## P1 — Privacy policy does not describe consent-record retention accurately
+
+The published `PrivacyPolicy.tsx` says account deletion removes consent records.
+
+Live schema inspection shows `consent_records.user_id` has a foreign key to `auth.users(id)` with `ON DELETE SET NULL`. The live `prepare_account_deletion` function does not delete consent rows. Therefore, after Auth deletion, consent rows are retained with a null user ID (pseudonymised/unlinked), not removed.
+
+**Required:** decide the intended retention basis and duration with legal counsel, then align policy language and implementation. Do not delete or alter records until the retention decision is approved. Explain the difference between withdrawing analytics consent and retaining a minimal consent audit record.
+
+## P1 — Customer native sign-in does not expose Apple sign-in
+
+`src/pages/LoginPage.tsx` exposes Google and Facebook OAuth buttons and routes native OAuth through `startNativeOAuth`. It does not expose Apple sign-in. `src/pages/ArtistLogin.tsx` does expose Google, Facebook, and Apple.
+
+**Risk:** iOS store review may require an equivalent privacy-preserving login option when third-party social login is offered. Confirm the applicable Apple guideline for the final app configuration and add customer Apple sign-in if required. Provider enablement and physical-device sign-in are not verified by this source review.
+
+## P1 — Native OAuth startup listener is not awaited before React mounts
+
+`src/main.tsx` invokes `registerNativeOAuthDeepLinks()` with `void` and immediately mounts React. The helper awaits `App.addListener('appUrlOpen', ...)` before checking `App.getLaunchUrl()`. The comment says listeners are registered before mounting, but the caller does not await completion.
+
+**Risk:** a very early warm deep-link event could arrive before listener registration finishes. Cold-start URL handling is explicitly checked after listener registration, but timing still needs a device test.
+
+**Required:** make startup ordering explicit (e.g. await registration before mounting, with bounded failure handling) and test cold-start and warm-start callbacks on both platforms. Do not change auth/session logic without regression tests.
+
+## P2 — Android manifest permission scope is minimal
+
+The checked-in Android manifest declares INTERNET only. The app currently uses HTML file inputs for profile image uploads in the inspected profile screen, and the dependency list does not include Capacitor Camera or Push Notifications plugins.
+
+This is not automatically a defect: system photo pickers can avoid broad media permissions. However, native camera capture and push notifications are not established by the inspected dependency/configuration set.
+
+**Required:** decide whether launch requires camera capture and push notifications. If yes, implement the minimal platform APIs and permission rationale, then test denial/revocation paths. If no, keep permissions absent and remove unsupported feature promises. Do not add broad storage permissions pre-emptively.
+
+## P2 — iOS native configuration checks
+
+- URL scheme `com.tart` is registered in `ios/App/App/Info.plist`.
+- `SceneDelegate.swift` forwards URL contexts to Capacitor's SceneDelegateProxy.
+- `AppDelegate.swift` configures the scene delegate.
+- The checked-in iOS plist has no camera/photo usage-description strings. Current UI inspected uses HTML file input, not an explicit native Camera plugin.
+- No Apple Sign-In entitlement was established by this read-only check.
+
+Physical iPhone/iPad checks remain necessary for OAuth, file selection, app lifecycle, keyboard/safe areas, and any camera/push feature that is included.
+
+## P2 — Supabase advisor warnings to address carefully
+
+Fresh live advisor query on 10 December 2026:
+
+- 13 authenticated-callable SECURITY DEFINER functions: warning. These were separately audited; do not blindly revoke authenticated execution or convert them to SECURITY INVOKER.
+- 16 RLS policies flagged for per-row auth function evaluation: candidate for `(select auth.uid())` / `(select auth.role())` style optimization where semantics remain identical.
+- 13 multiple-permissive-policy warnings: require policy-equivalence review before consolidation.
+- 18 unused-index notices: no index should be dropped without representative workload evidence.
+- No critical security, performance, or health findings were returned in the queried categories.
+
+The advisor counts are warnings, not proof of exploitable vulnerabilities. Any RLS change must preserve the current role/action/USING/WITH CHECK truth table and be tested against customer, artist, admin, anon, and service-role contexts.
+
+## Completed checks
+
+- Confirmed app ID `com.tart` in Capacitor config and Android namespace/applicationId.
+- Confirmed Android deep-link intent filter for `com.tart://auth/callback`.
+- Confirmed iOS URL scheme `com.tart` and SceneDelegate URL forwarding.
+- Confirmed native OAuth helper uses Supabase PKCE, OS browser, code exchange, and a constrained post-login destination.
+- Confirmed customer login UI offers Google/Facebook only; artist login offers Google/Facebook/Apple.
+- Inspected live account-deletion function definition and consent-record FK.
+- Queried live Supabase advisor warnings.
+
+## Not tested / owner action
+
+- No physical Android or iOS device was available for this audit.
+- Google/Apple provider enablement and real provider redirects were not independently confirmed from the Supabase connector.
+- No account deletion was executed.
+- No production migration was applied.
+- No changes were made to production policies, tables, secrets, Edge Functions, or data.
+- Native CI was previously green for Android debug and iOS simulator build jobs; that prior result is not a fresh run of this audit branch.
+
+## Recommended execution order
+
+1. Finish and approve the durable account-reference + reported-evidence migration package; verify it against live schema without applying it.
+2. Align privacy policy language with the approved retention decision.
+3. Add/verify customer Apple Sign-In if required by App Store policy; test both customer and artist flows.
+4. Make native OAuth listener startup deterministic and run deep-link tests.
+5. Decide whether camera and push notifications are launch features; implement only what is needed.
+6. Prepare an RLS optimization migration with before/after policy truth-table tests; apply only after explicit owner approval.
+7. Complete device tests, store privacy declarations, and store submission review.
+
+## Change control
+
+This is an audit document on a separate Git branch. It does not alter the native release branch or production. No migration, deployment, publishing, DNS change, live payment, or production data mutation is authorized by this document.
