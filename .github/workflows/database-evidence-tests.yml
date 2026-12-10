@@ -5,10 +5,12 @@ on:
   push:
     branches:
       - native-release-foundation-2026-12-06
+      - audit/native-release-readiness-2026-12-10
     paths:
       - supabase/migrations/20261209120000_user_references_and_message_evidence.sql
       - scripts/test-account-deletion-evidence-fixture.sql
       - scripts/test-account-deletion-evidence.sql
+      - .github/workflows/database-evidence-tests.yml
       - .github/workflows/database-evidence-tests.yml
 
 permissions:
@@ -35,7 +37,7 @@ jobs:
       - name: Check out native branch
         uses: actions/checkout@v4
         with:
-          ref: native-release-foundation-2026-12-06
+          ref: ${{ github.ref }}
 
       - name: Install PostgreSQL client
         run: |
