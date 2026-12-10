@@ -126,3 +126,14 @@ The advisor counts are warnings, not proof of exploitable vulnerabilities. Any R
 ## Change control
 
 This is an audit document on a separate Git branch. It does not alter the native release branch or production. No migration, deployment, publishing, DNS change, live payment, or production data mutation is authorized by this document.
+
+
+## Follow-up implementation — deterministic native startup
+
+On the audit branch only, `src/main.tsx` now waits for native deep-link listener registration to finish before mounting React. The small `src/lib/bootstrap.ts` helper still mounts the app if listener registration fails, while logging the failure, so a native listener issue does not leave the app blank. This removes the previous fire-and-forget race between `App.addListener('appUrlOpen')` and React startup.
+
+Added `src/lib/bootstrap.test.ts` with two focused cases:
+- app mount waits until listener registration resolves;
+- app still mounts and reports the error if listener registration rejects.
+
+The GitHub Actions workflow was not triggered for the audit branch commit, and the connected GitHub tools expose no direct local test runner. Therefore these tests are committed but **not yet executed**. Run `npm test -- --run src/lib/bootstrap.test.ts`, then `npm run build` and TypeScript check in the next available CI/Lovable environment. Physical-device cold/warm OAuth callback tests remain required.
