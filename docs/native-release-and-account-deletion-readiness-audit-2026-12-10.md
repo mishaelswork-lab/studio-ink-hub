@@ -46,11 +46,13 @@ Live schema inspection shows `consent_records.user_id` has a foreign key to `aut
 
 **Required:** decide the intended retention basis and duration with legal counsel, then align policy language and implementation. Do not delete or alter records until the retention decision is approved. Explain the difference between withdrawing analytics consent and retaining a minimal consent audit record.
 
-## P1 — Customer native sign-in does not expose Apple sign-in
+## P1 — Social sign-in provider configuration and review
 
-`src/pages/LoginPage.tsx` exposes Google and Facebook OAuth buttons and routes native OAuth through `startNativeOAuth`. It does not expose Apple sign-in. `src/pages/ArtistLogin.tsx` does expose Google, Facebook, and Apple.
+Product decision: Google is the primary sign-in method; Facebook (Meta) is the alternative. Apple Sign-In is deferred and is not a launch dependency for the current release plan.
 
-**Risk:** iOS store review may require an equivalent privacy-preserving login option when third-party social login is offered. Confirm the applicable Apple guideline for the final app configuration and add customer Apple sign-in if required. Provider enablement and physical-device sign-in are not verified by this source review.
+Both customer and artist login screens now show Google first and Facebook second. Native OAuth uses the shared PKCE/deep-link flow; web Google continues through the existing Lovable OAuth broker and Facebook uses Supabase OAuth directly.
+
+**Required:** verify Google and Facebook provider configuration in the correct Tartspace Supabase project, allowed redirect URLs, and real web/native redirects on devices. Confirm the final App Store review treatment of the selected social-login configuration before submission. Do not enable Apple sign-in without first implementing its account-deletion token-revocation requirement.
 
 ## P1 — Native OAuth startup listener is not awaited before React mounts
 
@@ -100,14 +102,14 @@ The advisor counts are warnings, not proof of exploitable vulnerabilities. Any R
 - Confirmed Android deep-link intent filter for `com.tart://auth/callback`.
 - Confirmed iOS URL scheme `com.tart` and SceneDelegate URL forwarding.
 - Confirmed native OAuth helper uses Supabase PKCE, OS browser, code exchange, and a constrained post-login destination.
-- Confirmed customer login UI offers Google/Facebook only; artist login offers Google/Facebook/Apple.
+- Confirmed customer and artist login UI now offer Google first and Facebook second; Apple sign-in is deferred.
 - Inspected live account-deletion function definition and consent-record FK.
 - Queried live Supabase advisor warnings.
 
 ## Not tested / owner action
 
 - No physical Android or iOS device was available for this audit.
-- Google/Apple provider enablement and real provider redirects were not independently confirmed from the Supabase connector.
+- Google/Facebook provider enablement and real provider redirects were not independently confirmed from the Supabase connector.
 - No account deletion was executed.
 - No production migration was applied.
 - No changes were made to production policies, tables, secrets, Edge Functions, or data.
@@ -117,7 +119,7 @@ The advisor counts are warnings, not proof of exploitable vulnerabilities. Any R
 
 1. Finish and approve the durable account-reference + reported-evidence migration package; verify it against live schema without applying it.
 2. Align privacy policy language with the approved retention decision.
-3. Add/verify customer Apple Sign-In if required by App Store policy; test both customer and artist flows.
+3. Verify Google and Facebook provider settings, redirects, and customer/artist flows; keep Apple Sign-In deferred unless the owner revisits the decision.
 4. Make native OAuth listener startup deterministic and run deep-link tests.
 5. Decide whether camera and push notifications are launch features; implement only what is needed.
 6. Prepare an RLS optimization migration with before/after policy truth-table tests; apply only after explicit owner approval.
@@ -139,17 +141,17 @@ Added `src/lib/bootstrap.test.ts` with two focused cases:
 The GitHub Actions workflow was not triggered for the audit branch commit, and the connected GitHub tools expose no direct local test runner. Therefore these tests are committed but **not yet executed**. Run `npm test -- --run src/lib/bootstrap.test.ts`, then `npm run build` and TypeScript check in the next available CI/Lovable environment. Physical-device cold/warm OAuth callback tests remain required.
 
 
-## Follow-up implementation — customer Apple sign-in and CI coverage
+## Follow-up implementation — social sign-in decision and CI coverage
 
 On this audit branch only:
-- Added a customer-facing **Continue with Apple** option to `src/pages/LoginPage.tsx`. It uses the existing `handleOAuth("apple")` path, which already routes native sessions through Supabase PKCE + the OS browser and uses the existing web OAuth broker on web.
-- Expanded `.github/workflows/native-foundation-bootstrap.yml` to watch the audit branch, check out the triggering ref instead of always checking out the release branch, and include the new bootstrap helper/test paths. This allows the same Android/iOS build and web test workflow to validate this audit branch when GitHub Actions runs it.
+- Google remains the primary social sign-in option and Facebook remains the alternative on both customer and artist login screens.
+- Removed the customer and artist Apple buttons and narrowed the provider handler types to Google/Facebook. Apple Sign-In is deferred; no Apple provider setup or token-revocation work is needed for this release direction unless the decision changes.
+- Expanded `.github/workflows/native-foundation-bootstrap.yml` to watch the audit branch, check out the triggering ref instead of always checking out the release branch, and include the new bootstrap helper/test paths.
 
 Verification status:
-- Static source inspection confirms the customer Apple button calls the existing Apple provider handler.
-- The workflow file was fetched back from the audit branch and confirms the branch/path/checkout changes.
-- GitHub's workflow-run lookup returned no push or pull-request runs for the latest audit commit. No CI execution is therefore claimed.
-- Apple provider enablement in Supabase, Apple Developer Services ID/return URL configuration, and physical-device Apple sign-in remain unverified. Do not assume adding the button enables the provider.
+- Static source inspection confirms both login screens retain Google and Facebook and no longer expose Apple.
+- The latest login-screen commits were fetched back from the audit branch. GitHub's commit workflow-run lookup returned no push runs for the latest commit, so no new CI execution is claimed.
+- Google/Facebook provider enablement in Tartspace and physical-device redirects remain unverified.
 - No production provider settings or secrets were changed.
 
 Owner/legal decision remains: do not change retention wording or retention behaviour until the precise statutory basis, retention periods, and evidence access policy are approved. The currently published privacy policy statements do not match live deletion/consent behaviour; this is a launch blocker requiring legal review and implementation alignment.
@@ -157,23 +159,19 @@ Owner/legal decision remains: do not change retention wording or retention behav
 
 ## Current store-policy cross-check (official sources checked 10 December 2026)
 
-### Apple login requirement — precise wording
+### Social login and Apple review decision
 
-Apple App Review Guideline 4.8 currently requires an equivalent login option when third-party/social login is used for the primary account. The alternative must limit data collection to name/email, permit the user to keep their email private, and not collect app interactions for advertising without consent. The current text does **not** say the alternative must specifically be Sign in with Apple. Apple Sign-In is a practical option that can satisfy the privacy characteristics, subject to provider setup and actual implementation.
+The selected launch providers are Google (primary) and Facebook (alternative). Before submission, confirm the applicable App Store review requirements for the exact account-creation/login configuration and ensure the offered sign-in option meets Apple's privacy and account requirements. Apple Sign-In is deferred and is not implemented on the current audit branch.
 
 Official source: https://developer.apple.com/app-store/review/guidelines/ (Guideline 4.8).
 
-Customer Apple button is now present on this audit branch, but provider configuration and device sign-in remain unverified.
+### Apple token revocation — deferred with Apple Sign-In
 
-### Apple account deletion and Sign in with Apple token revocation
-
-Apple requires in-app account deletion when the app supports account creation. Apple also instructs developers offering Sign in with Apple to revoke the associated user tokens when the account is deleted.
+Apple requires in-app account deletion when the app supports account creation. If Sign in with Apple is offered, its associated user tokens must also be revoked when the account is deleted. Because Apple Sign-In is deferred, this token-revocation integration is not on the current launch critical path. Revisit it before enabling Apple as a provider.
 
 Official sources:
 - https://developer.apple.com/app-store/review/guidelines/ (Guideline 5.1.1(v))
 - https://developer.apple.com/news/?id=12m75xbj
-
-**Blocker:** the currently inspected delete-account Edge Function does not demonstrate Sign in with Apple token revocation. Before customer Apple sign-in is released, implement and test secure token revocation during account deletion. Do not assume Supabase Auth user deletion automatically revokes Apple's provider token.
 
 ### Google Play external account deletion path — missing
 
@@ -204,13 +202,9 @@ The page:
 
 **Safety limitation:** this is a request-intake page, not an automated deletion endpoint. The live deletion function currently conflicts with the approved evidence-retention design. Do not represent the page as an automated deletion workflow or enter its URL in Play Console until the deletion backend is corrected, support ownership-verification operations are documented, and the page is tested on the public production domain. The page is currently on an unmerged audit branch only.
 
-### Apple token revocation — implementation blocker
+### Apple token revocation — deferred
 
-The current client-side native OAuth helper exchanges the authorization code for a Supabase session but does not persist an Apple refresh token for later revocation. The current delete-account Edge Function only calls Supabase Auth admin deleteUser. No Apple revoke-token API call is present.
-
-Do not attempt to revoke using an ID token or assume deleting the Supabase identity revokes the Apple authorization. A safe implementation needs a supported, server-side token custody flow (short-lived transfer of the Apple refresh token to a protected backend store, encryption at rest, strict user binding, one-time use, and deletion after revocation), plus an Apple client-secret JWT signed with the configured Sign in with Apple key. The key ID, team ID, private key, client identifier, and secret rotation process must be configured as server-side secrets. Never expose the private key or refresh token to browser logs, analytics, or source control.
-
-Owner action required: confirm the Apple Developer Sign in with Apple configuration and authorize adding the necessary server-side secrets through the secure dashboard. Do not send private keys or tokens in chat. This cannot be fully implemented or verified using repository changes alone.
+No Apple refresh-token custody or revoke-token integration is implemented. This remains a prerequisite before enabling Apple Sign-In, but it is not a current launch dependency while Apple is deferred. Never expose Apple private keys or refresh tokens in chat, browser logs, analytics, or source control.
 
 ### Validation status
 
