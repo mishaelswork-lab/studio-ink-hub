@@ -125,7 +125,7 @@ const LoginPage = () => {
     }
   };
 
-  const handleOAuth = async (provider: "google" | "apple" | "facebook") => {
+  const handleOAuth = async (provider: "google" | "facebook") => {
     setLoading(true);
     try {
       if (isNativePlatform()) {
@@ -173,9 +173,6 @@ const LoginPage = () => {
             </Button>
             <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("facebook")} disabled={loading}>
               Continue with Facebook
-            </Button>
-            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")} disabled={loading}>
-              Continue with Apple
             </Button>
           </div>
 
