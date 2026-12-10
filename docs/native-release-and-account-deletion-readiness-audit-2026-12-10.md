@@ -230,3 +230,18 @@ This is documented in `docs/authentication-launch-gates-2026-12-10.md`. Do not s
 The audit branch is 19 commits ahead of `native-release-foundation-2026-12-06` in the last branch comparison, with no commits behind. A new documentation-only commit records the OAuth registration gate. The GitHub connector returned no workflow runs or status checks for that documentation commit; this is expected because the native workflow is path-filtered to code/configuration changes. The new authentication findings and the previously added bootstrap tests have not been executed in CI or locally.
 
 No production provider settings, production migrations, Edge Functions, or live payment operations were changed.
+
+
+## Follow-up — audit-branch account-deletion regression coverage (10 December 2026)
+
+Updated `.github/workflows/database-evidence-tests.yml` so the isolated PostgreSQL evidence suite accepts pushes to the audit branch and checks out the triggering ref. This avoids accidentally testing the older release branch when validating audit-only changes.
+
+Extended `scripts/test-account-deletion-evidence.sql` to assert:
+- report evidence snapshots retain attachment metadata;
+- new Auth users receive durable references through the signup trigger;
+- inserted bookings stamp both customer and artist reference codes;
+- inserted payments stamp both customer and artist reference codes.
+
+The test fixture is an ephemeral PostgreSQL schema only. No production database was modified.
+
+**Execution status:** GitHub's commit workflow-run lookup returned no runs for the latest test commit, and the connected GitHub integration exposes no workflow-dispatch action. Therefore the expanded SQL tests remain **not executed**. The previous passing database evidence workflow run predates these new assertions and does not verify them. A manual workflow dispatch or a subsequent push that triggers Actions is still required.
