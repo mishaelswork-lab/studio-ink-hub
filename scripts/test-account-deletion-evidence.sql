@@ -166,6 +166,61 @@ end
 $$;
 rollback;
 
+-- Exercise deletion guards with synthetic users before deleting the evidence reporter.
+insert into auth.users (
+  id, aud, role, email, encrypted_password,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('10000000-0000-4000-8000-000000000003','authenticated','authenticated','active-booking-ci@example.invalid','',
+   '{}'::jsonb,'{}'::jsonb,now(),now());
+insert into public.profiles(id, display_name)
+values ('10000000-0000-4000-8000-000000000003','CI active-booking customer');
+insert into public.bookings(id, customer_id, artist_id, status)
+values ('60000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000003',
+        '20000000-0000-4000-8000-000000000001',
+        'confirmed');
+
+begin;
+set local role service_role;
+do $guards$
+begin
+  begin
+    perform public.prepare_account_deletion('10000000-0000-4000-8000-000000000003');
+    raise exception 'Active customer booking deletion was unexpectedly allowed';
+  exception when check_violation then
+    if sqlerrm not like 'OPEN_CUSTOMER_BOOKINGS:%' then raise; end if;
+  end;
+end
+$guards$;
+reset role;
+rollback;
+
+do $guards$
+begin
+  if (select deletion_pending_at is not null from public.profiles
+      where id = '10000000-0000-4000-8000-000000000003') then
+    raise exception 'Blocked deletion changed the active-booking customer profile';
+  end if;
+end
+$guards$;
+
+-- The only admin in this fixture is the artist account; last-admin deletion must fail.
+begin;
+set local role service_role;
+do $guards$
+begin
+  begin
+    perform public.prepare_account_deletion('10000000-0000-4000-8000-000000000002');
+    raise exception 'Last-admin deletion was unexpectedly allowed';
+  exception when check_violation then
+    if sqlerrm not like 'LAST_ADMIN_ACCOUNT:%' then raise; end if;
+  end;
+end
+$guards$;
+reset role;
+rollback;
+
 -- Exercise the database account-deletion preparation and simulate Auth removal.
 begin;
 set local role service_role;
