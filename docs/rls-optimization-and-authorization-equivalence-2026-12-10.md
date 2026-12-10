@@ -141,6 +141,7 @@ Before a production migration is considered, reconcile the staged migration agai
 - Authorization matrix: prepared.
 - Disposable PostgreSQL equivalence tests: not yet executed.
 - Account deletion synthetic regression plan: prepared.
+- Existing disposable PostgreSQL evidence test extended with active-booking and last-admin deletion guard cases in `scripts/test-account-deletion-evidence.sql`; these new cases have not yet been executed.
 - Production migration: not created/applied by this document.
 - Production policies/data/functions/secrets: unchanged.
 
