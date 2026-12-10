@@ -174,6 +174,9 @@ const LoginPage = () => {
             <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("facebook")} disabled={loading}>
               Continue with Facebook
             </Button>
+            <Button type="button" variant="outline" className="w-full" onClick={() => handleOAuth("apple")} disabled={loading}>
+              Continue with Apple
+            </Button>
           </div>
 
           {/* Divider */}
