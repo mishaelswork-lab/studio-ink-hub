@@ -153,3 +153,38 @@ Verification status:
 - No production provider settings or secrets were changed.
 
 Owner/legal decision remains: do not change retention wording or retention behaviour until the precise statutory basis, retention periods, and evidence access policy are approved. The currently published privacy policy statements do not match live deletion/consent behaviour; this is a launch blocker requiring legal review and implementation alignment.
+
+
+## Current store-policy cross-check (official sources checked 10 December 2026)
+
+### Apple login requirement — precise wording
+
+Apple App Review Guideline 4.8 currently requires an equivalent login option when third-party/social login is used for the primary account. The alternative must limit data collection to name/email, permit the user to keep their email private, and not collect app interactions for advertising without consent. The current text does **not** say the alternative must specifically be Sign in with Apple. Apple Sign-In is a practical option that can satisfy the privacy characteristics, subject to provider setup and actual implementation.
+
+Official source: https://developer.apple.com/app-store/review/guidelines/ (Guideline 4.8).
+
+Customer Apple button is now present on this audit branch, but provider configuration and device sign-in remain unverified.
+
+### Apple account deletion and Sign in with Apple token revocation
+
+Apple requires in-app account deletion when the app supports account creation. Apple also instructs developers offering Sign in with Apple to revoke the associated user tokens when the account is deleted.
+
+Official sources:
+- https://developer.apple.com/app-store/review/guidelines/ (Guideline 5.1.1(v))
+- https://developer.apple.com/news/?id=12m75xbj
+
+**Blocker:** the currently inspected delete-account Edge Function does not demonstrate Sign in with Apple token revocation. Before customer Apple sign-in is released, implement and test secure token revocation during account deletion. Do not assume Supabase Auth user deletion automatically revokes Apple's provider token.
+
+### Google Play external account deletion path — missing
+
+Google Play requires both an in-app deletion path and an external web resource through which a user can request deletion. The external URL must be entered in Play Console. The app's current route table includes `/privacy`, `/terms`, and `/grievance`, but no public account-deletion route; repository search found no dedicated external deletion page.
+
+Official source: https://support.google.com/googleplay/android-developer/answer/10144311
+
+**P1 launch blocker:** build a public, accessible deletion-request webpage and configure it in Play Console. It must authenticate/verify the requester, explain what will be deleted and what records may be retained, prevent unauthorized account deletion, and provide a clear request status/confirmation. The web request flow must use the same secure backend deletion process; do not accept an email address alone as authority to delete an account.
+
+### Privacy policy and account-deletion alignment
+
+Apple requires the privacy policy to explain collection, third-party sharing, retention/deletion, and how users revoke consent/request deletion. Google Play requires necessary retention practices to be clearly disclosed. The current policy and actual deletion implementation diverge as described above. Do not submit store privacy declarations or publish a revised retention statement until the actual retention design and legal basis are approved and implemented.
+
+Google Play official source: https://support.google.com/googleplay/android-developer/answer/10144311
