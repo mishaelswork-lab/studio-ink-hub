@@ -213,3 +213,20 @@ No Apple refresh-token custody or revoke-token integration is implemented. This 
 - No automated deletion request or account deletion was run.
 - No Apple token was captured, stored, or revoked.
 - CI/build status for the latest branch commit has not yet been confirmed.
+
+
+## Follow-up audit correction — social registration consent gate (10 December 2026)
+
+A focused review of the current customer and artist OAuth handlers found a P1 registration-control gap on the audit branch:
+
+- Customer email/password sign-up requires the 18+ confirmation and privacy consent checkboxes and includes `age_confirmed`, `privacy_consent`, `terms_accepted`, and `consent_policy_version` in Auth user metadata.
+- Customer Google/Facebook OAuth does not run equivalent checks or persist equivalent registration attestations. A first-time social account can therefore bypass the customer registration UI's age and privacy-consent gates.
+- Artist OAuth checks the user's existing `artist` role before dashboard access, which must be preserved. Social identity must never grant an artist role.
+
+This is documented in `docs/authentication-launch-gates-2026-12-10.md`. Do not ship social registration until the same registration requirements are enforced and an immutable, versioned server-side attestation is persisted. Do not treat editable user metadata or a client-only checkbox as authoritative legal evidence, and do not weaken RLS to implement the fix.
+
+## Current branch verification correction
+
+The audit branch is 19 commits ahead of `native-release-foundation-2026-12-06` in the last branch comparison, with no commits behind. A new documentation-only commit records the OAuth registration gate. The GitHub connector returned no workflow runs or status checks for that documentation commit; this is expected because the native workflow is path-filtered to code/configuration changes. The new authentication findings and the previously added bootstrap tests have not been executed in CI or locally.
+
+No production provider settings, production migrations, Edge Functions, or live payment operations were changed.
