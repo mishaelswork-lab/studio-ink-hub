@@ -31,6 +31,13 @@ This conflicts with the previously approved product requirement to preserve repo
 
 **Required before launch:** reconcile and test the staged migration against the exact live schema; verify report/message/attachment relationships, unique reference allocation, role-limited evidence retrieval, audit trails, and deletion ordering. Keep the migration unapplied until owner approval. Do not run account deletion against production as a test.
 
+### Additional account-deletion and consent implementation mismatches
+
+- The Edge Function source comment claims reported conversations are preserved, but the live SQL function deletes all messages/conversations for the deleting customer or artist. The SQL function is the operative behaviour; the comment is misleading.
+- `DeleteAccountCard.tsx` tells users completed booking/payment records are retained in de-identified form only because tax and dispute law requires it. The live SQL nulls customer IDs but currently has no durable ArtSpace reference columns/map. The exact legal retention basis and period are not encoded in the implementation.
+- `consent.ts` logs analytics-cookie decisions to `consent_records`, but sign-up privacy consent is stored in Auth user metadata, not in that consent table. Its backend insert errors are swallowed, so the UI can proceed without a persisted audit record even though the policy says every consent decision is logged.
+- The account deletion UI reports success after the Edge Function succeeds; it does not surface a separate retention summary to the user.
+
 ## P1 — Privacy policy does not describe consent-record retention accurately
 
 The published `PrivacyPolicy.tsx` says account deletion removes consent records.
@@ -52,6 +59,10 @@ Live schema inspection shows `consent_records.user_id` has a foreign key to `aut
 **Risk:** a very early warm deep-link event could arrive before listener registration finishes. Cold-start URL handling is explicitly checked after listener registration, but timing still needs a device test.
 
 **Required:** make startup ordering explicit (e.g. await registration before mounting, with bounded failure handling) and test cold-start and warm-start callbacks on both platforms. Do not change auth/session logic without regression tests.
+
+### Customer sign-in and consent detail
+
+The customer sign-up form sets `privacy_consent`, `terms_accepted`, and `consent_policy_version` in Auth user metadata. The shared consent helper writes only the `analytics_cookies` purpose to `consent_records`. The two consent types therefore have different storage and deletion behaviour and should not be described as one uniform immutable consent log.
 
 ## P2 — Android manifest permission scope is minimal
 
