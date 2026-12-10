@@ -125,6 +125,9 @@ begin
   if not v_evidence.retention_hold then
     raise exception 'Reported message evidence must begin under retention hold';
   end if;
+  if v_evidence.evidence_snapshot->0->'attachments' <> '[{"name":"fixture.jpg","path":"private/fixture.jpg"}]'::jsonb then
+    raise exception 'Evidence snapshot did not preserve attachment metadata';
+  end if;
   if v_evidence.reporter_reference_code is null or v_evidence.sender_reference_code is null then
     raise exception 'Reporter/sender durable references were not captured';
   end if;
@@ -180,6 +183,44 @@ values ('60000000-0000-4000-8000-000000000001',
         '10000000-0000-4000-8000-000000000003',
         '20000000-0000-4000-8000-000000000001',
         'confirmed');
+
+insert into public.payments(id, customer_id, artist_id, booking_id, status)
+values ('70000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000003',
+        '20000000-0000-4000-8000-000000000001',
+        '60000000-0000-4000-8000-000000000001',
+        'created');
+
+do $references$
+declare
+  v_customer_ref text;
+  v_artist_ref text;
+begin
+  select reference_code into v_customer_ref from private.user_reference_map
+  where user_id = '10000000-0000-4000-8000-000000000003';
+  select reference_code into v_artist_ref from private.user_reference_map
+  where user_id = '10000000-0000-4000-8000-000000000002';
+  if v_customer_ref is null or v_artist_ref is null then
+    raise exception 'Signup reference trigger did not assign customer and artist references';
+  end if;
+  if not exists (
+    select 1 from public.bookings
+    where id = '60000000-0000-4000-8000-000000000001'
+      and customer_reference_code = v_customer_ref
+      and artist_reference_code = v_artist_ref
+  ) then
+    raise exception 'Booking insert did not stamp both durable user references';
+  end if;
+  if not exists (
+    select 1 from public.payments
+    where id = '70000000-0000-4000-8000-000000000001'
+      and customer_reference_code = v_customer_ref
+      and artist_reference_code = v_artist_ref
+  ) then
+    raise exception 'Payment insert did not stamp both durable user references';
+  end if;
+end
+$references$;
 
 begin;
 set local role service_role;
