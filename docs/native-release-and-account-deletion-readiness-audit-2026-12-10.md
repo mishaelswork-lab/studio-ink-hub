@@ -137,3 +137,19 @@ Added `src/lib/bootstrap.test.ts` with two focused cases:
 - app still mounts and reports the error if listener registration rejects.
 
 The GitHub Actions workflow was not triggered for the audit branch commit, and the connected GitHub tools expose no direct local test runner. Therefore these tests are committed but **not yet executed**. Run `npm test -- --run src/lib/bootstrap.test.ts`, then `npm run build` and TypeScript check in the next available CI/Lovable environment. Physical-device cold/warm OAuth callback tests remain required.
+
+
+## Follow-up implementation — customer Apple sign-in and CI coverage
+
+On this audit branch only:
+- Added a customer-facing **Continue with Apple** option to `src/pages/LoginPage.tsx`. It uses the existing `handleOAuth("apple")` path, which already routes native sessions through Supabase PKCE + the OS browser and uses the existing web OAuth broker on web.
+- Expanded `.github/workflows/native-foundation-bootstrap.yml` to watch the audit branch, check out the triggering ref instead of always checking out the release branch, and include the new bootstrap helper/test paths. This allows the same Android/iOS build and web test workflow to validate this audit branch when GitHub Actions runs it.
+
+Verification status:
+- Static source inspection confirms the customer Apple button calls the existing Apple provider handler.
+- The workflow file was fetched back from the audit branch and confirms the branch/path/checkout changes.
+- GitHub's workflow-run lookup returned no push or pull-request runs for the latest audit commit. No CI execution is therefore claimed.
+- Apple provider enablement in Supabase, Apple Developer Services ID/return URL configuration, and physical-device Apple sign-in remain unverified. Do not assume adding the button enables the provider.
+- No production provider settings or secrets were changed.
+
+Owner/legal decision remains: do not change retention wording or retention behaviour until the precise statutory basis, retention periods, and evidence access policy are approved. The currently published privacy policy statements do not match live deletion/consent behaviour; this is a launch blocker requiring legal review and implementation alignment.
