@@ -334,7 +334,7 @@ begin
 end;
 $$;
 
-revoke all on function public.prepare_account_deletion(uuid) from public, anon;
+revoke all on function public.prepare_account_deletion(uuid) from public, anon, authenticated;
 grant execute on function public.prepare_account_deletion(uuid) to service_role;
 
 
