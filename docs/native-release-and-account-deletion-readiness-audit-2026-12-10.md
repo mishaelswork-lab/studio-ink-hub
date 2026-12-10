@@ -245,3 +245,10 @@ Extended `scripts/test-account-deletion-evidence.sql` to assert:
 The test fixture is an ephemeral PostgreSQL schema only. No production database was modified.
 
 **Execution status:** GitHub's commit workflow-run lookup returned no runs for the latest test commit, and the connected GitHub integration exposes no workflow-dispatch action. Therefore the expanded SQL tests remain **not executed**. The previous passing database evidence workflow run predates these new assertions and does not verify them. A manual workflow dispatch or a subsequent push that triggers Actions is still required.
+
+
+## Follow-up security review — account-deletion RPC ACL (10 December 2026)
+
+A final review of the staged evidence migration found that its replacement `public.prepare_account_deletion(uuid)` explicitly revoked execution from PUBLIC and anon but did not explicitly revoke a possible direct authenticated grant on the pre-existing function. `CREATE OR REPLACE FUNCTION` preserves existing ACLs. The migration now explicitly revokes from PUBLIC, anon, and authenticated, then grants execution only to service_role. The existing regression assertion checks this boundary.
+
+This is a staged migration correction only. It has not been applied to Tartspace production, and the expanded isolated PostgreSQL workflow still has no reported run for the latest audit commit.
