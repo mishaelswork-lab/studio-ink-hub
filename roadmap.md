@@ -76,3 +76,5 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 
 ## G. Store readiness (native, optional for web launch)
 - [ ] G1. Capacitor packaging, permissions, screenshots, age ratings (deferred until web launch done)
+
+- [ ] Booking hold RPC (create_booking_hold) — blocked: function not in database or this repo; reference branch not reachable. Needs owner to supply the migration and approve applying it.

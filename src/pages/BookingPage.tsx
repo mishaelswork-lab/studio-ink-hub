@@ -1,5 +1,6 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { validateBookingInput, isVerifiedPayment } from "@/lib/bookingFlow";
 import { ArrowLeft } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,11 @@ const BookingPage = () => {
       return;
     }
 
+    const invalid = validateBookingInput({ date: form.date, time: form.time, style: form.style, placement: form.placement, description: form.description });
+    if (invalid) { toast.error(invalid); return; }
+
     setPaying(true);
+    let checkoutOpened = false;
 
     try {
       const { data: booking, error: bookingErr } = await supabase.from("bookings").insert({
@@ -158,22 +163,18 @@ const BookingPage = () => {
       if (orderRes.data?.free) {
         // Server validated the referral and settled the charge itself.
         toast.success("Booking confirmed! Referral discount covered the charge.", { description: `Your session with ${artistName} is set.` });
-        sendPushNotification("🎨 Booking Confirmed!", `Great choice! Your session with ${artistName} is booked. You saved ₹${referralDiscount}!`);
         navigate("/dashboard");
         return;
       }
 
-      if (orderRes.error || orderRes.data?.error) {
-        toast.success("Booking created! Payment will be configured soon.", { description: "The artist will confirm your appointment." });
-        sendPushNotification("🎨 Booking Created!", `Your session with ${artistName} is pending confirmation.`);
-        navigate("/");
+      if (orderRes.error || orderRes.data?.error || !orderRes.data?.order_id) {
+        toast.error("Payment could not be started. Your booking is saved as unpaid — please try again from your dashboard.");
         return;
       }
 
       const loaded = await loadRazorpayScript();
-      if (!loaded) {
-        toast.error("Failed to load payment gateway");
-        setPaying(false);
+      if (!loaded || typeof window.Razorpay !== "function") {
+        toast.error("Failed to load payment gateway. Please check your connection and try again.");
         return;
       }
 
@@ -185,28 +186,49 @@ const BookingPage = () => {
         description: `Cover Charge - ${artistName}${referralDiscount > 0 ? ` (₹${referralDiscount} off)` : ""}`,
         order_id: orderRes.data.order_id,
         handler: async (response: any) => {
-          await supabase.functions.invoke("verify-razorpay-payment", {
-            body: {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            },
-          });
-          toast.success("Payment successful! Booking confirmed.", { description: "The artist will review your appointment." });
-          sendPushNotification("🎨 Booking Confirmed!", `Excellent choice! Your session with ${artistName} is confirmed. You're going to love it!`);
-          navigate("/dashboard");
+          setPaying(true);
+          try {
+            const verifyRes = await supabase.functions.invoke("verify-razorpay-payment", {
+              body: {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              },
+            });
+            if (!isVerifiedPayment(verifyRes)) {
+              toast.error("We couldn't confirm your payment yet. If money was taken, it will be checked and your booking updated.");
+              return;
+            }
+            toast.success("Payment successful! Booking confirmed.", { description: "The artist will review your appointment." });
+            sendPushNotification("🎨 Booking Confirmed!", `Excellent choice! Your session with ${artistName} is confirmed. You're going to love it!`);
+            navigate("/dashboard");
+          } catch {
+            toast.error("We couldn't confirm your payment yet. Please check your dashboard shortly.");
+          } finally {
+            setPaying(false);
+          }
         },
         prefill: { email: user.email },
         theme: { color: "#c9a96e" },
-        modal: { ondismiss: () => setPaying(false) },
+        modal: { ondismiss: () => { setPaying(false); toast.info("Payment cancelled. Your booking is saved as unpaid."); } },
       };
 
-      const rzp = new window.Razorpay(options);
+      let rzp: any;
+      try {
+        rzp = new window.Razorpay(options);
+      } catch {
+        toast.error("Failed to open payment gateway. Please try again.");
+        return;
+      }
+      rzp.on?.("payment.failed", (res: any) => {
+        toast.error(res?.error?.description || "Payment failed. Please try again.");
+      });
       rzp.open();
+      checkoutOpened = true;
     } catch (error: any) {
       toast.error(error.message || "Booking failed");
     } finally {
-      setPaying(false);
+      if (!checkoutOpened) setPaying(false);
     }
   };
 
