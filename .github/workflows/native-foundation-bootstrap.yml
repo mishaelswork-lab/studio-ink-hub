@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - native-release-foundation-2026-12-06
+      - audit/native-release-readiness-2026-12-10
     paths:
       - package.json
       - bun.lock
@@ -21,6 +22,8 @@ on:
       - src/pages/ConsultationChat.tsx
       - src/components/safety/ReportDialog.tsx
       - src/main.tsx
+      - src/lib/bootstrap.ts
+      - src/lib/bootstrap.test.ts
       - src/test/**
       - android/**
       - ios/**
@@ -41,7 +44,7 @@ jobs:
       - name: Check out native branch
         uses: actions/checkout@v4
         with:
-          ref: native-release-foundation-2026-12-06
+          ref: ${{ github.ref }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
