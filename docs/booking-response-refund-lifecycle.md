@@ -47,7 +47,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 
 - `scripts/test-booking-response-window-fixture.sql` creates a minimal disposable PostgreSQL/Auth fixture.
 - `scripts/test-booking-response-window.sql` covers deadline creation, artist acceptance, decline, timeout, full-refund queue amount, refund claim/submission/processed state, wrong-artist denial and private refund queue privileges.
-- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production.
+- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production. The first run applied the migration successfully but exposed an ambiguous `status` reference in the refund claim RPC; that SQL reference was qualified in a follow-up commit. A passing rerun has not yet been observed.
 
 ## Important rollout requirements still outstanding
 
@@ -56,7 +56,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 3. Add the artist incoming-booking push notification and optional foreground alarm. Do not promise a phone-call-style alert when OS permissions, DND, force-stop or platform policy prevent it.
 4. Booking-specific consent evidence and payment-order gating remain separate. The final indemnity/permission-slip wording and policy version require owner/legal approval; do not invent or freeze legal terms.
 5. Verify the generated Supabase TypeScript types after the migration is approved/applied and remove the temporary RPC type cast in ArtistDashboard.
-6. Run the ephemeral PostgreSQL workflow, Deno type-check, app build, browser role tests, and Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
+6. Re-run the ephemeral PostgreSQL workflow after the SQL qualification fix, then run Deno type-check, app build, browser role tests, and Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
 
 ## Safety boundary
 
