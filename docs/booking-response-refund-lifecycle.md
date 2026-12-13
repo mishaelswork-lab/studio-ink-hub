@@ -33,7 +33,8 @@ Status: implementation prepared on the repair branch; not deployed and not appli
 - Requires a service-role or cron-secret bearer token.
 - Expires overdue paid bookings and claims refund jobs using a lease.
 - Initiates a full refund against the captured Razorpay payment using the stored amount and the same `X-Refund-Idempotency` key on retries.
-- Reconciles submitted refunds against Razorpay's refund-detail endpoint.
+- Reconciles submitted refunds against Razorpay's refund-detail endpoint in bounded, oldest-first batches.
+- Applies a polling backoff to pending/provider-error responses so a small set of pending refunds cannot monopolize every scheduled run.
 - Only records `processed` after Razorpay reports the refund's final processed state.
 - Leaves uncertain network outcomes retryable under the same idempotency key; attribution mismatches and exhausted retries go to manual review.
 
@@ -47,7 +48,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 
 - `scripts/test-booking-response-window-fixture.sql` creates a minimal disposable PostgreSQL/Auth fixture.
 - `scripts/test-booking-response-window.sql` covers deadline creation, artist acceptance, decline, timeout, full-refund queue amount, refund claim/submission/processed state, wrong-artist denial and private refund queue privileges.
-- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production. The first run applied the migration successfully but exposed an ambiguous `status` reference in the refund claim RPC; that SQL reference was qualified in a follow-up commit. A passing rerun has not yet been observed.
+- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production. The first runs exposed ambiguous PL/pgSQL output-column references in the refund claim RPC (`status`, then `attempts`); both were qualified. The corrected migration and full lifecycle assertion script passed in GitHub Actions run 49099045535.
 
 ## Important rollout requirements still outstanding
 
@@ -56,7 +57,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 3. Add the artist incoming-booking push notification and optional foreground alarm. Do not promise a phone-call-style alert when OS permissions, DND, force-stop or platform policy prevent it.
 4. Booking-specific consent evidence and payment-order gating remain separate. The final indemnity/permission-slip wording and policy version require owner/legal approval; do not invent or freeze legal terms.
 5. Verify the generated Supabase TypeScript types after the migration is approved/applied and remove the temporary RPC type cast in ArtistDashboard.
-6. Re-run the ephemeral PostgreSQL workflow after the SQL qualification fix, then run Deno type-check, app build, browser role tests, and Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
+6. Re-run the ephemeral PostgreSQL workflow after subsequent changes, verify the reordered CI build-before-Deno step, and complete browser role tests plus Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
 
 ## Safety boundary
 
