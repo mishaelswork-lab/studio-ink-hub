@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, MessageSquare, Loader2, RefreshCw } from "lucide-react";
+import { MessageSquare, Loader2, RefreshCw } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,27 +67,11 @@ const ChatsPage = () => {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <SEO title="Chats — Tart" description="Your AI tattoo match and artist conversations in one place." />
+      <SEO title="Chats — Tart" description="Your artist conversations in one place." />
       <Navbar />
       <div className="pt-24 px-4 max-w-3xl mx-auto">
         <h1 className="font-heading text-3xl font-bold text-foreground mb-1">Chats</h1>
-        <p className="text-muted-foreground text-sm mb-6">Talk to artists or get instant AI design ideas.</p>
-
-        <Link
-          to="/ai-consultant"
-          className="block bg-gradient-to-r from-gold/15 via-gold/5 to-transparent border border-gold/30 rounded-xl p-5 mb-6 hover:border-gold/50 transition-colors"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-gold/20 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-gold" />
-            </div>
-            <div className="flex-1">
-              <p className="text-foreground font-medium">AI Tattoo Match</p>
-              <p className="text-muted-foreground text-xs">Upload a photo or pick a body area — get 10 design ideas instantly.</p>
-            </div>
-            <span className="text-gold text-xs uppercase tracking-wider">Open →</span>
-          </div>
-        </Link>
+        <p className="text-muted-foreground text-sm mb-6">Talk to artists about your next tattoo.</p>
 
         <div className="flex items-center gap-2 mb-3">
           <MessageSquare className="w-4 h-4 text-gold" />

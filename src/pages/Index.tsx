@@ -78,9 +78,6 @@ const Hero = () => {
         <a href="#studios">
           <Button variant="gold" size="xl">Explore Studios</Button>
         </a>
-        <Link to="/ai-consultant">
-          <Button variant="gold-outline" size="xl">Try AI Tattoo Match</Button>
-        </Link>
       </div>
     </div>
   </section>

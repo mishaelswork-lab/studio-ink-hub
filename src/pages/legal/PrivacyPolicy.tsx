@@ -95,13 +95,11 @@ const PrivacyPolicy = () => (
         Deletion is blocked only while you have an open booking; cancel or complete it first.
       </p>
 
-      <h2>10. AI features and camera/photo access</h2>
+      <h2>10. Camera/photo access</h2>
       <p>
-        Photos you upload to AI Tattoo Match are sent to our AI provider solely to generate stencil
-        suggestions for you. They are not used to train models, are not shown to other users, and are
-        deleted from processing storage after generation. Camera and photo-library access is requested
-        only at the moment you choose to upload, and location (if granted) is used only to sort studios
-        by distance. You can decline any of these and continue using the app.
+        Camera and photo-library access is requested only at the moment you choose to upload,
+        and location (if granted) is used only to sort studios by distance. You can decline any
+        of these and continue using the app.
       </p>
 
 

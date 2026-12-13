@@ -10,7 +10,6 @@ const ROUTES: { name: string; path: string }[] = [
   { name: "Home (customer)", path: "/" },
   { name: "Studios", path: "/studios" },
   { name: "Discover", path: "/discover" },
-  { name: "AI Consultant", path: "/ai-consultant" },
   { name: "Customer Login", path: "/login" },
   { name: "Artist Login", path: "/artist-login" },
   { name: "Admin Login", path: "/admin" },

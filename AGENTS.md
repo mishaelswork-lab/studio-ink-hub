@@ -1,4 +1,5 @@
 # Architecture rules
+- Tattoo Match has no route or generation function; preserve independent image moderation and discovery stencil utilities so removing generation does not remove safety or discovery.
 - Artist ratings are derived only from completed-booking reviews by database triggers, and referral discounts are fixed server-side from pricing settings, so neither can be self-set from the browser.
 - Public artist listings use the shared approved-and-published query without mock fallbacks; database approval rules remain the security boundary.
 - Artist application reviews are audited by a database trigger, not client audit writes, so direct authenticated reviews are recorded once.

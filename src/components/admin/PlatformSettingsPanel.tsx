@@ -99,9 +99,8 @@ const PlatformSettingsPanel = () => {
         <NumberField label="Featured boost duration (days)" value={draft.pricing.featured_boost_days} onChange={(v) => patch("pricing", { featured_boost_days: v })} />
       </Card>
 
-      <Card title="Limits" description="Guardrails for guests, AI generation and uploads." onSave={() => save("limits")} saving={saving === "limits"}>
+      <Card title="Limits" description="Guardrails for guests and uploads." onSave={() => save("limits")} saving={saving === "limits"}>
         <NumberField label="Designs visible to signed-out users" value={draft.limits.guest_design_limit} onChange={(v) => patch("limits", { guest_design_limit: v })} />
-        <NumberField label="AI designs generated per request" value={draft.limits.ai_design_count} onChange={(v) => patch("limits", { ai_design_count: v })} />
         <NumberField label="Max upload size (MB)" value={draft.limits.max_upload_mb} onChange={(v) => patch("limits", { max_upload_mb: v })} />
         <NumberField label="Booking window (days ahead)" value={draft.limits.booking_window_days} onChange={(v) => patch("limits", { booking_window_days: v })} />
       </Card>
@@ -113,7 +112,6 @@ const PlatformSettingsPanel = () => {
       </Card>
 
       <Card title="Feature flags" description="Turn parts of the app on or off without a release." onSave={() => save("features")} saving={saving === "features"}>
-        <Toggle label="AI tattoo match" value={draft.features.ai_designs} onChange={(v) => patch("features", { ai_designs: v })} />
         <Toggle label="Reels / Discover videos" value={draft.features.reels} onChange={(v) => patch("features", { reels: v })} />
         <Toggle label="Piercing service" value={draft.features.piercing_service} onChange={(v) => patch("features", { piercing_service: v })} />
         <Toggle label="Featured artist boosts" value={draft.features.featured_boosts} onChange={(v) => patch("features", { featured_boosts: v })} />

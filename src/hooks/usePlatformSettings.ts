@@ -12,7 +12,6 @@ export type PlatformSettings = {
   };
   limits: {
     guest_design_limit: number;
-    ai_design_count: number;
     max_upload_mb: number;
     booking_window_days: number;
   };
@@ -22,7 +21,6 @@ export type PlatformSettings = {
     whatsapp: string;
   };
   features: {
-    ai_designs: boolean;
     reels: boolean;
     piercing_service: boolean;
     featured_boosts: boolean;
@@ -44,10 +42,9 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
     featured_boost_price: 999,
     featured_boost_days: 30,
   },
-  limits: { guest_design_limit: 30, ai_design_count: 10, max_upload_mb: 10, booking_window_days: 60 },
+  limits: { guest_design_limit: 30, max_upload_mb: 10, booking_window_days: 60 },
   contact: { support_email: "artspacehelp@gmail.com", grievance_officer: "Mishael Jose Anil Kadungamparambil", whatsapp: "" },
   features: {
-    ai_designs: true,
     reels: true,
     piercing_service: true,
     featured_boosts: true,

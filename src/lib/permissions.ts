@@ -18,11 +18,11 @@
  */
 export const PERMISSION_PURPOSE = {
   camera:
-    "Tart uses your camera only when you choose to photograph the area you want tattooed, so the AI can suggest stencils that fit that placement.",
+    "Tart uses your camera only when you choose to take a photo to share with an artist.",
   photos:
-    "Tart accesses your photos only when you pick a reference image to share with an artist or to generate a tattoo stencil.",
+    "Tart accesses your photos only when you pick a reference image to share with an artist.",
   photosSave:
-    "Tart saves generated stencils to your photo library when you tap Download.",
+    "Tart saves design references when you choose to download them.",
   location:
     "Tart uses your approximate location only to show tattoo studios near you. You can decline and browse all studios instead.",
   notifications:

@@ -12,7 +12,6 @@ import Index from "./pages/Index"; // keep eager: landing page
 const StudiosPage = lazy(() => import("./pages/StudiosPage"));
 const ArtistProfile = lazy(() => import("./pages/ArtistProfile"));
 const BookingPage = lazy(() => import("./pages/BookingPage"));
-const AIConsultant = lazy(() => import("./pages/AIConsultant"));
 const DiscoverPage = lazy(() => import("./pages/DiscoverPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const ArtistLogin = lazy(() => import("./pages/ArtistLogin"));
@@ -64,7 +63,6 @@ const App = () => (
               <Route path="/studios" element={<StudiosPage />} />
               <Route path="/artist/:id" element={<ArtistProfile />} />
               <Route path="/book/:artistId" element={<BookingPage />} />
-              <Route path="/ai-consultant" element={<AIConsultant />} />
               <Route path="/discover" element={<DiscoverPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/dashboard" element={<ProtectedRoute redirectTo="/login"><CustomerDashboard /></ProtectedRoute>} />
