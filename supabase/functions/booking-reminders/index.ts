@@ -34,7 +34,13 @@ Deno.serve(async (req) => {
       const minsLeft = Math.round((start.getTime() - now.getTime()) / 60000);
       const hit = [60, 30, 15].find(m => Math.abs(minsLeft - m) <= 1);
       if (!hit) continue;
-      const artistName = (b as any).artists?.name || "your artist";
+      const artistRelation = b.artists as unknown as
+        | { name?: string }
+        | { name?: string }[]
+        | null;
+      const artistName = (Array.isArray(artistRelation)
+        ? artistRelation[0]?.name
+        : artistRelation?.name) || "your artist";
       const localTime = start.toLocaleTimeString("en-IN", {
         timeZone: "Asia/Kolkata",
         hour: "numeric",
