@@ -18,6 +18,7 @@ const BookingPage = () => {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [paymentNeedsSupport, setPaymentNeedsSupport] = useState(false);
+  const [pendingBookingId, setPendingBookingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     serviceType: "Tattoo", date: "", time: "", style: "", placement: "", size: "Medium", description: "",
   });
@@ -72,31 +73,35 @@ const BookingPage = () => {
       // Convert the selected India-local appointment time to an explicit
       // offset timestamp. The database RPC validates availability and creates
       // a short-lived, idempotent hold; clients must not insert bookings directly.
-      const { startsAt, endsAt } = buildBookingInterval(form.date, form.time, Date.now());
-      const bookingBrief = `${form.style.trim()} — ${form.description.trim()}`;
-      if (bookingBrief.trim().length < 10 || bookingBrief.length > 4000) {
-        throw new Error("Please provide at least 10 characters describing your design");
+      let bookingId = pendingBookingId;
+      if (!bookingId) {
+        const { startsAt, endsAt } = buildBookingInterval(form.date, form.time, Date.now());
+        const bookingBrief = `${form.style.trim()} — ${form.description.trim()}`;
+        if (bookingBrief.trim().length < 10 || bookingBrief.length > 4000) {
+          throw new Error("Please provide at least 10 characters describing your design");
+        }
+        const { data: holdRows, error: bookingErr } = await supabase.rpc("create_booking_hold", {
+          p_artist_id: artist.id,
+          p_starts_at: startsAt,
+          p_ends_at: endsAt,
+          p_service_type: form.serviceType,
+          p_brief: bookingBrief,
+          p_placement: form.placement,
+          p_size_description: form.size,
+          p_idempotency_key: crypto.randomUUID(),
+        });
+        if (bookingErr) throw bookingErr;
+        const booking = Array.isArray(holdRows) ? holdRows[0] : holdRows;
+        if (!booking?.booking_id) throw new Error("Could not reserve this appointment slot");
+        bookingId = booking.booking_id;
+        setPendingBookingId(bookingId);
       }
-      const { data: holdRows, error: bookingErr } = await supabase.rpc("create_booking_hold", {
-        p_artist_id: artist.id,
-        p_starts_at: startsAt,
-        p_ends_at: endsAt,
-        p_service_type: form.serviceType,
-        p_brief: bookingBrief,
-        p_placement: form.placement,
-        p_size_description: form.size,
-        p_idempotency_key: crypto.randomUUID(),
-      });
-
-      if (bookingErr) throw bookingErr;
-      const booking = Array.isArray(holdRows) ? holdRows[0] : holdRows;
-      if (!booking?.booking_id) throw new Error("Could not reserve this appointment slot");
 
       const orderRes = await supabase.functions.invoke("create-razorpay-order", {
         body: {
           payment_type: "cover_charge",
-          booking_id: booking.booking_id,
-          idempotency_key: "booking:" + booking.booking_id,
+          booking_id: bookingId,
+          idempotency_key: "booking:" + bookingId,
         },
       });
 
@@ -133,6 +138,7 @@ const BookingPage = () => {
               setPaying(false);
               return;
             }
+            setPendingBookingId(null);
             toast.success("Payment successful! Booking request sent.", { description: "Your appointment is awaiting artist confirmation." });
             navigate("/dashboard");
           } catch (error: unknown) {
