@@ -18,6 +18,15 @@ begin
   insert into public.profiles(id) values (v_customer);
   insert into public.artists(id,user_id,status) values (v_artist,v_artist_user,'active');
 
+  -- A direct client/table insert must not bypass the fixed appointment duration.
+  begin
+    insert into public.bookings(customer_id,artist_id,starts_at,ends_at,status)
+    values (v_customer,v_artist,now()+interval '10 days',now()+interval '10 days 2 hours','held');
+    raise exception 'Two-hour booking unexpectedly passed database enforcement';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
   insert into public.bookings(id,customer_id,artist_id,starts_at,ends_at,status,cover_charge_paid)
   values (v_booking_accept,v_customer,v_artist,now()+interval '2 days',now()+interval '2 days 1 hour','held',false);
   update public.bookings set status='pending',cover_charge_paid=true where id=v_booking_accept;
