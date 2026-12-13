@@ -199,9 +199,10 @@ begin
       and p.provider_payment_id is not null
     order by p.created_at desc limit 1 for update;
     if not found then
-      -- Leave the booking pending and alert operators via the function error;
-      -- never silently cancel a paid booking without a refund record.
-      raise exception 'Captured cover-charge payment missing for booking %', v_booking.id;
+      -- Fail closed for this booking, but do not let one inconsistent row
+      -- roll back every other eligible timeout in this batch.
+      raise warning 'Captured cover-charge payment missing for expired booking %; left pending for reconciliation', v_booking.id;
+      continue;
     end if;
     update public.bookings
     set status = 'cancelled', cancellation_reason = 'artist_timeout'
