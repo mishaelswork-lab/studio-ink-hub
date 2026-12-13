@@ -135,7 +135,7 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] Record selective port decisions and incompatibilities in `docs/lovable-product-parity-2026-12-13.md`.
 - [x] Port booking validation and one-hour interval calculation through the existing `create_booking_hold` RPC; do not copy Lovable's legacy direct booking insert. Added `src/lib/bookingFlow.ts` and focused tests; CI execution pending.
 - [ ] Implement booking-bound append-only consent evidence and consent-before-payment gating after legal policy text/version approval.
-- [ ] Implement the 30-minute artist response/decline/timeout/full-refund lifecycle with atomic acceptance-vs-timeout handling.
+- [x] Implement the 30-minute artist response/decline/timeout/full-refund lifecycle on the repair branch; isolated PostgreSQL 17 regression workflow passed. Production migration, Edge Function deployment and scheduler remain unapproved/unconfigured.
 - [x] Integrate approved Reels into discovery using the existing active-artist and approved-reel RLS contract; no mock fallback is used. Role-matrix and browser verification pending.
 - [ ] Reconcile rating aggregation and referral schema; keep referral discount disabled until atomic server-side redemption is ready.
 - [ ] Complete exact-branch/native/deployed caller scan before removing AI Edge Functions.
