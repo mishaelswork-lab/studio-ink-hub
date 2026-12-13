@@ -47,6 +47,20 @@ The Supabase CLI is not installed in this environment and external network acces
 - Storage buckets `portfolio-private` and `portfolio-reels` are private. Object policies restrict access to the owning artist and path; avatar object access is scoped to the authenticated user's own avatar path.
 - Account deletion RPC is service-role-only in live ACL. This is appropriate; do not grant authenticated execution.
 
+
+## P1 — Booking permission/consent is not enforced by the live payment path
+
+A fresh read-only inspection of the live deployed Edge Functions and database confirms:
+- Live `create-razorpay-order` checks booking ownership, unpaid state, allowed booking status, and hold expiry, but does not require a booking-linked consent record before creating a Razorpay order.
+- Live `verify-razorpay-payment` verifies the Razorpay signature, order/payment attribution, captured gateway status, then calls the canonical finalizer; it does not independently check booking consent.
+- Live `public.consent_records` has no `booking_id`, accepted-document hash/content reference, or booking-specific timestamp fields. It is a generic purpose/policy-version record.
+- The repair branch's current `src/pages/BookingPage.tsx` has no permission-slip acceptance checkbox or consent write. PR #7's main-only change adds a checkbox/consent insert, but that is unmerged and does not provide server-side enforcement. The current repair-branch order Edge Function also has no consent check.
+
+**Impact:** a client can call the authenticated order endpoint directly for an otherwise eligible held booking without proving acceptance of the booking permission document. A frontend checkbox alone would not close this gap.
+
+**Required safe implementation:** after the lawyer approves the exact permission wording and policy version, add append-only booking-linked evidence (booking/customer, exact policy version and content hash/reference, accepted=true, trusted server timestamp); record it through a narrowly scoped server/database operation; require that evidence in the authoritative payment-order creation path and, defensively, in payment finalization. Deny direct client mutation of evidence. Bind the accepted version to the booking and retain it with the booking's legally required records. Add tests for missing consent, wrong customer/booking, changed policy version, duplicate submissions, and direct API bypass. Do not deploy or apply production DDL until reviewed and explicitly approved.
+
+
 ## Verification and status
 
 - Verified: live schema objects/columns, migration history, Edge Function inventory, table grants, RLS policies and storage object policies using read-only queries.
