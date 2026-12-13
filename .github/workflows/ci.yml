@@ -55,6 +55,12 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Test payment security helpers
+        run: |
+          deno test --node-modules-dir=auto \
+            supabase/functions/_shared/payment-attempt.test.ts \
+            supabase/functions/_shared/razorpay.test.ts
+
       - name: Type-check Edge Functions
         run: |
           deno check --node-modules-dir=auto \
