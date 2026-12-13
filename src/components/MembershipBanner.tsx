@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { canSellDigitalGoods } from "@/lib/platform";
+import { getPaymentIntentKey } from "@/lib/paymentIntent";
 
 interface Props {
   chatsRemaining?: number;
@@ -41,7 +42,7 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
       if (!ok) { toast.error("Failed to load payment gateway"); return; }
 
       const { data: order, error } = await supabase.functions.invoke("create-razorpay-order", {
-        body: { payment_type: "membership" },
+        body: { payment_type: "membership", idempotency_key: getPaymentIntentKey("membership:lifetime") },
       });
       if (error || !order?.order_id) {
         toast.error(order?.error || "Payment gateway not configured yet");
