@@ -1,4 +1,4 @@
-import { Mail, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Mail, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
 
