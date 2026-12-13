@@ -45,6 +45,11 @@ jobs:
       - name: TypeScript tooling type-check
         run: bunx tsc --noEmit -p tsconfig.node.json
 
+      # Build before Deno's auto node_modules resolver creates a second
+      # TanStack dependency tree inside node_modules/.deno.
+      - name: Production build
+        run: bun run build
+
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
@@ -74,10 +79,6 @@ jobs:
           VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
         run: bun run test
-
-      - name: Production build
-        if: always()
-        run: bun run build
 
   npm-lockfile-sync:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'launch-readiness-reconciled-2026-12-05' && github.event.pull_request.head.repo.full_name == github.repository
