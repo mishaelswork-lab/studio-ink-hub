@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { buildBookingInterval } from "@/lib/bookingFlow";
 
 const BookingPage = () => {
   const { artistId } = useParams();
@@ -44,12 +45,6 @@ const BookingPage = () => {
   const artistRate = artist.hourly_rate;
   const artistStudio = artist.studio_name;
 
-  const sendPushNotification = (title: string, body: string) => {
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, { body, icon: "/placeholder.svg" });
-    }
-  };
-
   const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
       if (window.Razorpay) { resolve(true); return; }
@@ -76,23 +71,15 @@ const BookingPage = () => {
       // Convert the selected India-local appointment time to an explicit
       // offset timestamp. The database RPC validates availability and creates
       // a short-lived, idempotent hold; clients must not insert bookings directly.
-      const match = form.time.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      if (!match) throw new Error("Please select a valid appointment time");
-      let hour = Number(match[1]) % 12;
-      if (match[3].toUpperCase() === "PM") hour += 12;
-      const localStart = new Date(`${form.date}T${String(hour).padStart(2, "0")}:${match[2]}:00+05:30`);
-      if (Number.isNaN(localStart.getTime()) || localStart.getTime() <= Date.now()) {
-        throw new Error("Please choose a future appointment time");
-      }
-      const localEnd = new Date(localStart.getTime() + 2 * 60 * 60 * 1000);
+      const { startsAt, endsAt } = buildBookingInterval(form.date, form.time, Date.now());
       const bookingBrief = `${form.style.trim()} — ${form.description.trim()}`;
       if (bookingBrief.trim().length < 10 || bookingBrief.length > 4000) {
         throw new Error("Please provide at least 10 characters describing your design");
       }
       const { data: holdRows, error: bookingErr } = await supabase.rpc("create_booking_hold", {
         p_artist_id: artist.id,
-        p_starts_at: localStart.toISOString(),
-        p_ends_at: localEnd.toISOString(),
+        p_starts_at: startsAt,
+        p_ends_at: endsAt,
         p_service_type: form.serviceType,
         p_brief: bookingBrief,
         p_placement: form.placement,
@@ -143,7 +130,6 @@ const BookingPage = () => {
             return;
           }
           toast.success("Payment successful! Booking request sent.", { description: "Your appointment is awaiting artist confirmation." });
-          sendPushNotification("🎨 Booking request sent", `Your session request with ${artistName} is awaiting artist confirmation.`);
           navigate("/dashboard");
         },
         prefill: { email: user.email },
