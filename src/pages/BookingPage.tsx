@@ -96,6 +96,7 @@ const BookingPage = () => {
         body: {
           payment_type: "cover_charge",
           booking_id: booking.booking_id,
+          idempotency_key: "booking:" + booking.booking_id,
         },
       });
 
