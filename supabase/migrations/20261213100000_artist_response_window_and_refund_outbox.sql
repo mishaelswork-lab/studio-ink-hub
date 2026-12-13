@@ -249,7 +249,7 @@ begin
     limit 1
   ), claimed as (
     update public.booking_refund_requests r
-    set status = 'processing', attempts = attempts + 1,
+    set status = 'processing', attempts = r.attempts + 1,
         lease_expires_at = now() + interval '3 minutes', updated_at = now()
     from candidate c where r.id = c.id
     returning r.*
