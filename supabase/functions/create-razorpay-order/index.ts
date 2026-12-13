@@ -1,5 +1,5 @@
 import { requireUser, guardCors } from "../_shared/guard.ts";
-import { isMatchingRazorpayOrder, razorpayReceiptForAttempt, stablePaymentAttemptId } from "../_shared/payment-attempt.ts";
+import { isMatchingRazorpayOrder, razorpayReceiptForAttempt, stablePaymentAttemptId, type RazorpayOrderLike } from "../_shared/payment-attempt.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const json = (body: unknown, status = 200) =>
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
     }
 
     const authHeader = "Basic " + btoa(`${keyId}:${keySecret}`);
-    const lookupOrderByReceipt = async (): Promise<RazorpayOrder | null> => {
+    const lookupOrderByReceipt = async (): Promise<RazorpayOrderLike | null> => {
       const response = await fetch(
         `https://api.razorpay.com/v1/orders?receipt=${encodeURIComponent(receipt)}&count=100`,
         { headers: { Authorization: authHeader } },
@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
 
     const expectedOrder = { receipt, amountMinor, userId: user.id, paymentId, paymentType };
 
-    let order: RazorpayOrder | null = null;
+    let order: RazorpayOrderLike | null = null;
     if (paymentRow.provider_order_id) {
       const response = await fetch(
         `https://api.razorpay.com/v1/orders/${encodeURIComponent(paymentRow.provider_order_id)}`,
