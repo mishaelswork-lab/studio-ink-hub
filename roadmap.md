@@ -142,3 +142,17 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] Integrate approved Reels into discovery using the existing active-artist and approved-reel RLS contract; no mock fallback is used. Role-matrix and browser verification pending.
 - [ ] Reconcile rating aggregation and referral schema; keep referral discount disabled until atomic server-side redemption is ready.
 - [ ] Complete exact-branch/native/deployed caller scan before removing AI Edge Functions.
+
+
+## Live security / operational audit — 13 Dec 2026
+- [x] Read-only live audit of booking, conversation, message, report, block, review, reel, profile and storage RLS policies.
+- [x] Verify live account-deletion deployment and database migration state; record mismatch and safe rollout order.
+- [x] Identify report INSERT column-grant issue: authenticated can currently populate moderator-only `admin_notes` and `reviewed_at` fields despite pending-report RLS check.
+- [x] Document reminder idempotency design and explain why external push delivery cannot guarantee exactly-once after ambiguous crashes.
+- [ ] Generate reminder delivery migration using `supabase migration new` once CLI is available; add claim/lease RPC and concurrency/retry tests.
+- [ ] Generate report-column privilege hardening migration using `supabase migration new`; test user report insert and deny moderator-column tampering.
+- [ ] Reconcile and explicitly approve production migration for durable user references/message evidence before deploying `delete-account`.
+- [ ] Deploy and test `delete-account` only after the required database schema is live; keep support email route until then.
+- [ ] Configure reminder scheduler only after ledger migration, Edge Function and tests are complete.
+
+Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13.md`.
