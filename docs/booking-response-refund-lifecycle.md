@@ -43,7 +43,11 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 
 ### Artist UI
 
-`src/pages/ArtistDashboard.tsx` now exposes Accept and Decline actions for paid pending requests and displays the response deadline when present. The decline action invokes the new RPC; the backend remains authoritative.
+`src/pages/ArtistDashboard.tsx` now exposes Accept and Decline actions for paid pending requests and displays the response deadline when present. The decline action invokes the new RPC; the backend remains authoritative. The Decline button is rendered alongside Accept, and the UI uses the RPC's returned cancellation reason so a late decline is not mislabeled as an ordinary artist decline.
+
+### Booking reminders
+
+`supabase/functions/booking-reminders/index.ts` now queries the canonical `bookings.starts_at` timestamp and formats reminder times in the platform's India time zone. The former `date`, `time`, and `customer_name` selections do not exist in the verified booking schema and have been removed. This function still requires its protected scheduler and configured web-push credentials before reminders can be delivered.
 
 ### Isolated regression tests
 
@@ -58,7 +62,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 3. Add the artist incoming-booking push notification and optional foreground alarm. Do not promise a phone-call-style alert when OS permissions, DND, force-stop or platform policy prevent it.
 4. Booking-specific consent evidence and payment-order gating remain separate. The final indemnity/permission-slip wording and policy version require owner/legal approval; do not invent or freeze legal terms.
 5. Verify the generated Supabase TypeScript types after the migration is approved/applied and remove the temporary RPC type cast in ArtistDashboard.
-6. The expanded ephemeral PostgreSQL workflow passed after the one-hour trigger and missing-payment isolation regressions. The reordered CI build-before-Deno step also passed production build, Deno type-check, app/tooling type-check, changed-file lint and unit tests. Remaining pre-release verification: browser role tests and Razorpay sandbox tests. No real charges or refunds are part of this work.
+6. The expanded ephemeral PostgreSQL workflow passed after the one-hour trigger and missing-payment isolation regressions (run 18: https://github.com/mishaelswork-lab/studio-ink-hub/actions/runs/49103917106). The latest CI run after the Artist Dashboard and reminder-function fixes also passed lint, app/tooling TypeScript, production build, Edge Function type-check and unit tests (run 1238: https://github.com/mishaelswork-lab/studio-ink-hub/actions/runs/49103917032). The reordered CI build-before-Deno step also passed production build, Deno type-check, app/tooling type-check, changed-file lint and unit tests. Remaining pre-release verification: browser role tests and Razorpay sandbox tests. No real charges or refunds are part of this work.
 
 ## Safety boundary
 
