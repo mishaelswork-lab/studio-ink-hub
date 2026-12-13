@@ -167,3 +167,8 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 - [x] Catch payment-verification invocation failures and prevent another checkout attempt in the current page session when payment outcome is uncertain; direct the customer to support instead of risking an accidental duplicate payment.
 - [ ] Add server-side idempotency for Razorpay order creation per booking/payment intent. The current UI guard is not a security or cross-session guarantee; production retry protection remains a launch blocker until enforced transactionally by the backend.
 - [ ] Re-run CI on this branch and browser-test checkout open, dismiss, captured-payment verification success, verification rejection and network failure. GitHub Actions did not return runs for the connector-created commits, so these changes are not yet CI-verified.
+
+
+## Auth context type hardening — 13 Dec 2026
+- [x] Replace untyped `any` artist-profile and role state in AuthContext with generated Supabase `artists.Row` and `app_role` types; runtime behavior and role-fetch authority are unchanged.
+- [ ] Verify app/tooling TypeScript and changed-file lint in GitHub Actions. The GitHub connector returned no workflow runs for commits created during this session; do not treat this change as tested.
