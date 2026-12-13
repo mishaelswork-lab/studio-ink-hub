@@ -160,3 +160,10 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 - [x] Make account deletion fail safely to the verified support-email request path while the live `delete-account` function and evidence-retention schema are absent; remove unsupported claims from the in-app delete action.
 - [x] Remove unverified message-report evidence-retention and 24-hour review promises from report UI until the required database migration and moderation operations are deployed.
 - [ ] Complete code and security regression checks for the two UI safety fallbacks; current GitHub Actions run is in progress.
+
+
+## Checkout retry safety — 13 Dec 2026
+- [x] Keep the booking submit lock active while the Razorpay checkout modal is open; release it on dismissal or pre-payment setup failure rather than immediately after `open()` returns.
+- [x] Catch payment-verification invocation failures and prevent another checkout attempt in the current page session when payment outcome is uncertain; direct the customer to support instead of risking an accidental duplicate payment.
+- [ ] Add server-side idempotency for Razorpay order creation per booking/payment intent. The current UI guard is not a security or cross-session guarantee; production retry protection remains a launch blocker until enforced transactionally by the backend.
+- [ ] Re-run CI on this branch and browser-test checkout open, dismiss, captured-payment verification success, verification rejection and network failure. GitHub Actions did not return runs for the connector-created commits, so these changes are not yet CI-verified.
