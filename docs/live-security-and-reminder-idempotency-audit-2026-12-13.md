@@ -106,3 +106,30 @@ The idempotency-key lifecycle must be defined separately for booking cover charg
 **Required tests:** concurrent same-key requests create one attempt/order; same key with altered user/type/booking/artist/amount is rejected; provider timeout before/after order creation recovers by receipt; DB write failure after provider success recovers; duplicate receipt resolves to the original order; provider lookup mismatch fails closed; captured verification remains idempotent; finalizer failure never triggers a second charge; separate purchase intent gets a separate order.
 
 **Environment limit:** the Supabase CLI and a local repository checkout are unavailable in this working environment. The payment recovery schema is not yet grounded in a generated migration or disposable full-schema fixture. Do not improvise a production migration or alter deployed functions. Resume in the normal repo workspace with the Supabase CLI, create the migration using `supabase migration new`, add an isolated PostgreSQL test fixture/workflow, then implement the Edge Function and caller changes together.
+
+
+## Payment order persistence/recovery fix — prepared and CI-verified on repair branch
+
+The original failure window is closed in the repair-branch implementation:
+
+1. The Edge Function now calculates and validates the server-authoritative purchase first, then inserts a durable `payments` attempt row **before** calling Razorpay. This uses the existing nullable `provider_order_id` column and primary-key `id`; no live schema change is required.
+2. A deterministic payment-attempt UUID is derived from authenticated user + payment type + client intent key. Concurrent retries with the same intent converge on the same primary key; the stored row is checked against customer, artist, booking, amount, currency, payment type and metadata before reuse.
+3. A stable Razorpay receipt is derived from the payment UUID (37 characters, within the provider's 40-character maximum) and is sent with the provider order request.
+4. Before creating an order, the function queries Razorpay by receipt. If a prior provider call succeeded but its order ID was not persisted, retry recovers the same order, verifies receipt/amount/currency/user/payment-attempt/payment-type notes, then links it to the already-existing payment row.
+5. If concurrent requests race to create the same receipt, a provider duplicate/error is followed by receipt lookup rather than a second unrelated order.
+6. If the provider order is created but writing `provider_order_id` fails, the durable payment row and receipt remain. The endpoint fails closed and instructs the client to retry the **same** attempt; retry reconciles the existing provider order.
+7. Booking checkout keeps the same booking hold and payment intent across a same-page retry when the booking details are unchanged. Membership and featured-boost callers now persist a client intent key in local storage; successful featured activation clears its key. A successful lifetime membership key remains stable to avoid accidentally creating a second lifetime purchase.
+
+Existing server-side pricing, booking/artist ownership checks, HMAC signature verification, captured-payment validation and `finalize_razorpay_payment` are preserved. The canonical finalizer remains the sole successful payment state mutation.
+
+### Verification
+- [x] Live schema read-only check confirmed `payments.id` is UUID primary key and `provider_order_id` is nullable with a unique constraint; `metadata` is non-null JSONB. No migration needed for this implementation.
+- [x] Added unit tests for deterministic attempt IDs, receipt length/stability, and rejection of provider order receipt/amount/currency/owner/payment-attempt mismatches.
+- [x] CI run 49131577141 passed: changed-file lint, app/tooling TypeScript, production build, payment helper Deno tests, Edge Function type-check and app unit tests. npm-lockfile-sync skipped by design.
+- [x] Existing isolated booking lifecycle workflow run 49131577143 passed.
+- [x] Existing isolated content-report grants workflow run 49131577150 passed.
+- [ ] Razorpay sandbox tests for provider create success + DB link failure, concurrent same-key requests, duplicate receipt lookup and delayed order-list visibility. No sandbox transaction was run.
+- [ ] Deploy Edge Function and web/native client together only after explicit owner approval. Deploying the new Edge Function alone would reject older clients that do not yet send `idempotency_key`.
+- [ ] End-to-end verification on Tartspace production after deployment, using test-mode credentials only.
+
+No production migration, Edge Function deployment, payment charge/refund, credential change or secret read was performed.
