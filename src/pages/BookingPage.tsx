@@ -17,6 +17,7 @@ const BookingPage = () => {
   const [dbArtist, setDbArtist] = useState<Database["public"]["Tables"]["artists"]["Row"] | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [paymentNeedsSupport, setPaymentNeedsSupport] = useState(false);
   const [form, setForm] = useState({
     serviceType: "Tattoo", date: "", time: "", style: "", placement: "", size: "Medium", description: "",
   });
@@ -126,6 +127,7 @@ const BookingPage = () => {
               },
             });
             if (verification.error || !verification.data?.success) {
+              setPaymentNeedsSupport(true);
               toast.error(verification.data?.error || verification.error?.message || "Payment verification failed. Contact support before retrying.");
               setPaying(false);
               return;
@@ -133,6 +135,7 @@ const BookingPage = () => {
             toast.success("Payment successful! Booking request sent.", { description: "Your appointment is awaiting artist confirmation." });
             navigate("/dashboard");
           } catch (error: unknown) {
+            setPaymentNeedsSupport(true);
             toast.error(error instanceof Error ? error.message : "Payment verification could not be completed. Contact support before retrying.");
             setPaying(false);
           }
@@ -229,8 +232,8 @@ const BookingPage = () => {
               
             </div>
 
-            <Button type="submit" variant="gold" size="lg" className="w-full" disabled={paying}>
-              {paying ? "Processing..." : `Continue to payment & book`}
+            <Button type="submit" variant="gold" size="lg" className="w-full" disabled={paying || paymentNeedsSupport}>
+              {paymentNeedsSupport ? "Contact support before retrying" : paying ? "Processing..." : `Continue to payment & book`}
             </Button>
           </form>
         </div>
