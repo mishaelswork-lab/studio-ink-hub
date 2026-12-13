@@ -8,6 +8,7 @@ declare
   v_booking_accept uuid := gen_random_uuid();
   v_booking_decline uuid := gen_random_uuid();
   v_booking_timeout uuid := gen_random_uuid();
+  v_booking_missing_payment uuid := gen_random_uuid();
   v_payment_decline uuid;
   v_payment_timeout uuid;
   v_refund_id uuid;
@@ -51,6 +52,14 @@ begin
   insert into public.payments(booking_id,provider,provider_order_id,provider_payment_id,amount_minor,currency,status,customer_id,artist_id,payment_type)
   values(v_booking_timeout,'razorpay','order_timeout','pay_timeout',31000,'INR','captured',v_customer,v_artist,'cover_charge')
   returning id into v_payment_timeout;
+  -- A malformed expired booking without a captured payment must remain pending,
+  -- but must not block other valid timeouts in the same worker batch.
+  insert into public.bookings(id,customer_id,artist_id,starts_at,ends_at,status,cover_charge_paid)
+  values (v_booking_missing_payment,v_customer,v_artist,now()+interval '5 days',now()+interval '5 days 1 hour','held',false);
+  update public.bookings set status='pending',cover_charge_paid=true,
+    artist_response_deadline_at=now()-interval '2 minutes'
+  where id=v_booking_missing_payment;
+
   perform set_config('request.jwt.claim.role','service_role',true);
   v_count := public.expire_unanswered_bookings(20);
   if v_count <> 1 then raise exception 'Timeout worker expected to expire one booking, got %',v_count; end if;
@@ -60,6 +69,9 @@ begin
   end if;
   if not exists (select 1 from public.booking_refund_requests where payment_id=v_payment_timeout and amount_minor=31000) then
     raise exception 'Timeout did not queue exact full refund';
+  end if;
+  if (select status from public.bookings where id=v_booking_missing_payment) <> 'pending' then
+    raise exception 'Booking without captured payment must remain pending for reconciliation';
   end if;
 
   select refund_request_id into v_refund_id
