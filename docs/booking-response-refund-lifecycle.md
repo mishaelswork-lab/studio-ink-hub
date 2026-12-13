@@ -48,8 +48,8 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 ### Isolated regression tests
 
 - `scripts/test-booking-response-window-fixture.sql` creates a minimal disposable PostgreSQL/Auth fixture.
-- `scripts/test-booking-response-window.sql` covers deadline creation, artist acceptance, decline, timeout, full-refund queue amount, refund claim/submission/processed state, wrong-artist denial and private refund queue privileges.
-- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production. The first runs exposed ambiguous PL/pgSQL output-column references in the refund claim RPC (`status`, then `attempts`); both were qualified. The corrected migration and full lifecycle assertion script passed in GitHub Actions run 49099045535.
+- `scripts/test-booking-response-window.sql` covers one-hour duration enforcement, deadline creation, artist acceptance, decline, timeout, full-refund queue amount, missing-payment isolation, refund claim/submission/processed state, wrong-artist denial and private refund queue privileges.
+- `.github/workflows/booking-lifecycle-tests.yml` runs the migration and assertions on ephemeral PostgreSQL 17. It does not connect to Tartspace production. The first runs exposed ambiguous PL/pgSQL output-column references in the refund claim RPC (`status`, then `attempts`), both qualified; a later run caught and corrected a malformed dollar-quote delimiter in the duration trigger. The corrected migration and expanded lifecycle assertion script passed in GitHub Actions run 49099392493.
 
 ## Important rollout requirements still outstanding
 
@@ -58,7 +58,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 3. Add the artist incoming-booking push notification and optional foreground alarm. Do not promise a phone-call-style alert when OS permissions, DND, force-stop or platform policy prevent it.
 4. Booking-specific consent evidence and payment-order gating remain separate. The final indemnity/permission-slip wording and policy version require owner/legal approval; do not invent or freeze legal terms.
 5. Verify the generated Supabase TypeScript types after the migration is approved/applied and remove the temporary RPC type cast in ArtistDashboard.
-6. Re-run the ephemeral PostgreSQL workflow after the one-hour trigger and missing-payment isolation regression additions, verify the reordered CI build-before-Deno step, and complete browser role tests plus Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
+6. The expanded ephemeral PostgreSQL workflow passed after the one-hour trigger and missing-payment isolation regressions. The reordered CI build-before-Deno step also passed production build, Deno type-check, app/tooling type-check, changed-file lint and unit tests. Remaining pre-release verification: browser role tests and Razorpay sandbox tests. No real charges or refunds are part of this work.
 
 ## Safety boundary
 
