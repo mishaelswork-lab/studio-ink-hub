@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canSellDigitalGoods } from "@/lib/platform";
 import { SUPPORT_EMAIL, mailto } from "@/lib/contact";
 import { usePlatformSettings } from "@/hooks/usePlatformSettings";
+import { clearPaymentIntentKey, getPaymentIntentKey } from "@/lib/paymentIntent";
 
 
 const loadRazorpay = () =>
@@ -76,7 +77,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
       if (!ok) throw new Error("Could not load secure checkout");
 
       const { data: order, error } = await supabase.functions.invoke("create-razorpay-order", {
-        body: { payment_type: "featured_boost", artist_id: artistId },
+        body: { payment_type: "featured_boost", artist_id: artistId, idempotency_key: getPaymentIntentKey("featured-boost:" + artistId) },
       });
       if (error || !order?.order_id) throw new Error("Could not create payment order");
 
@@ -114,6 +115,7 @@ export const FeaturedBoostCard = ({ artistId }: { artistId: string }) => {
               }
               await queryClient.invalidateQueries({ queryKey: ["public-artists"] });
               await queryClient.invalidateQueries({ queryKey: ["featured_artists_studios"] });
+              clearPaymentIntentKey("featured-boost:" + artistId);
               toast.success("Payment verified — your featured boost is active!");
               resolve();
             } catch (error) {
