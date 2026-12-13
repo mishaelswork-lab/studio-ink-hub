@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CalendarDays, ImagePlus, DollarSign, Clock, Check, LogOut, Film, Upload, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
+import { CalendarDays, ImagePlus, DollarSign, Clock, Check, X, LogOut, Film, Upload, Instagram, IndianRupee, MessageSquare, Award, Plus, Trash2, Sparkles } from "lucide-react";
 import { FeaturedBoostCard } from "@/components/FeaturedBoostCard";
 import { Button } from "@/components/ui/button";
 import { useNavigate, Link } from "react-router-dom";
@@ -128,10 +128,16 @@ const ArtistDashboard = () => {
 
   const handleDeclineBooking = async (id: string) => {
     const rpc = supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-    const { error } = await rpc("artist_decline_booking", { p_booking_id: id });
+    const { data, error } = await rpc("artist_decline_booking", { p_booking_id: id });
     if (error) { toast.error(error.message || "Booking could not be declined"); return; }
-    toast.success("Booking declined. The full cover-charge refund has been queued.");
-    setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "cancelled", cancellation_reason: "artist_declined" } : b));
+    const result = Array.isArray(data) ? data[0] as { cancellation_reason?: string } | undefined : data as { cancellation_reason?: string } | null;
+    const reason = result?.cancellation_reason || "artist_declined";
+    if (reason === "artist_timeout") {
+      toast.info("The response deadline passed. The booking was cancelled and its full cover-charge refund was queued.");
+    } else {
+      toast.success("Booking declined. The full cover-charge refund has been queued.");
+    }
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "cancelled", cancellation_reason: reason } : b));
   };
 
   const handleConfirmBooking = async (id: string) => {
@@ -280,9 +286,14 @@ const ArtistDashboard = () => {
                   <p className="text-muted-foreground text-sm mb-1">{booking.design_requests?.brief || "Booking request"} · {booking.design_requests?.placement || "Placement not specified"} · {booking.design_requests?.size_description || "Size not specified"}</p>
                   
                   {booking.status === "pending" && booking.cover_charge_paid === true && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {booking.artist_response_deadline_at && (
+                        <p className="text-xs text-muted-foreground mr-auto">
+                          Respond by {new Date(booking.artist_response_deadline_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
+                        </p>
+                      )}
                       <Button size="sm" variant="gold" onClick={() => handleConfirmBooking(booking.id)} className="gap-1"><Check className="w-3.5 h-3.5" /> Accept</Button>
-                      
+                      <Button size="sm" variant="outline" onClick={() => handleDeclineBooking(booking.id)} className="gap-1"><X className="w-3.5 h-3.5" /> Decline</Button>
                     </div>
                   )}
                 </div>
