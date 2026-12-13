@@ -62,3 +62,14 @@ This is a selective port plan. Do not merge the divergent histories or apply the
 - Added `usePublicReels` querying approved reels and active-artist rows; database RLS remains authoritative. Discovery now loads this query, shows loading/error/empty states and has no mock reel fallback.
 - GitHub content writes verified on the repair branch. No CI workflow run or combined status was reported for these commits; tests/build and browser/RLS role-matrix checks remain NOT TESTED.
 - No production database migration, deployment, payment, merge or Lovable edit was performed.
+
+
+## Booking lifecycle implementation update — 13 Dec 2026
+
+- Added branch-only migration for a 30-minute post-payment artist response deadline, row-locked acceptance/decline/timeout transitions, cancellation reasons and a private refund outbox.
+- Added service-role-only refund claim/result RPCs and `process-booking-refunds` Edge Function. Full refund amount comes from the captured cover-charge payment row; Razorpay idempotency key is persisted and reused; refund status is reconciled until provider reports processed.
+- Artist Dashboard now shows the response deadline and Accept/Decline actions.
+- Added isolated PostgreSQL fixture/assertions and an Actions workflow. Workflow result is pending; no SQL execution against the live project.
+- Remaining: configure protected scheduler, artist push/foreground alert, booking-specific immutable consent evidence after legal text approval, regenerate generated types, run CI/browser/Razorpay sandbox checks.
+- No production migration, deployment, secret/scheduler change, real refund, merge or charge occurred.
+- Detailed implementation and rollout notes: `docs/booking-response-refund-lifecycle.md`.
