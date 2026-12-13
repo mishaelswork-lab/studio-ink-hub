@@ -1,5 +1,18 @@
 # Roadmap
 ## Current request
+## Booking lifecycle — branch preparation
+- [x] Additive 30-minute artist-response deadline, acceptance enforcement, artist decline and timeout transitions prepared in migration.
+- [x] Add private refund outbox with one refund per captured cover-charge payment and service-role-only queue RPCs.
+- [x] Add Razorpay idempotent full-refund worker and provider-status reconciliation Edge Function.
+- [x] Add Artist Dashboard decline action and response-deadline display.
+- [x] Add isolated PostgreSQL fixture, lifecycle regression assertions and CI workflow.
+- [ ] Run ephemeral PostgreSQL lifecycle workflow and repair any failures.
+- [ ] Configure protected one-minute scheduler for the refund worker after owner approval; no secret may be embedded in SQL.
+- [ ] Add incoming artist push notification and optional foreground alert.
+- [ ] Finalize booking-specific consent evidence only after owner/legal-approved indemnity wording and policy version.
+- [ ] Regenerate Supabase types, run browser role tests and Razorpay sandbox refund tests.
+- [ ] Review and approve production migration/deployment separately. No production changes in this branch-preparation task.
+
 - [x] Tighten featured-artist and media-listing findings — applied 0005_scope_featured_discovery_and_media_listing; fresh quick scan confirms both gone; 131 automated tests passed / four credential-gated payment tests skipped; rollback-only guest/customer/published-artist/pending-artist/admin permission checks passed; real anonymous public storage video playback and signed-in owner listing/upload/upsert/delete passed; fixture cleanup confirmed
 - [x] Fresh deep scan completed — two Error and three Warning findings reported outside this request's policy scope; left unchanged. Scan started before edits per scanner requirement; quick scan after migration validates these policy fixes
 - [x] Restrict daily designs to published/active content — 0006_design_publication_controls preserves 89 public designs and defaults new imports private; admin controls and audited non-destructive hiding added; 134 tests passed / four skipped, rollback-only role checks passed, guest/customer browser discovery passed, fresh basic scan has no findings; detailed report: docs/design-publication-security.md
