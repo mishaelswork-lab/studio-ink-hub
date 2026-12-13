@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
       if (!response.ok) throw new Error("Could not reconcile payment order with Razorpay");
       const payload = await response.json();
       const matches = Array.isArray(payload.items)
-        ? payload.items.filter((item: RazorpayOrder) => item.receipt === receipt)
+        ? payload.items.filter((item: RazorpayOrderLike) => item.receipt === receipt)
         : [];
       if (matches.length > 1) throw new Error("Multiple provider orders found for one payment receipt; manual review required");
       return matches[0] ?? null;
@@ -207,7 +207,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!validProviderOrder(order)) {
+    if (!isMatchingRazorpayOrder(order, expectedOrder)) {
       return json({ error: "Razorpay returned an order that does not match this payment attempt." }, 502);
     }
 
