@@ -1,13 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+type AppRole = Database["public"]["Enums"]["app_role"];
+type ArtistProfile = Database["public"]["Tables"]["artists"]["Row"];
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  roles: string[];
-  artistProfile: any | null;
+  roles: AppRole[];
+  artistProfile: ArtistProfile | null;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -33,8 +36,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [roles, setRoles] = useState<string[]>([]);
-  const [artistProfile, setArtistProfile] = useState<any | null>(null);
+  const [roles, setRoles] = useState<AppRole[]>([]);
+  const [artistProfile, setArtistProfile] = useState<ArtistProfile | null>(null);
   const activeUserId = useRef<string | null>(null);
 
   const fetchRoles = async (userId: string) => {
