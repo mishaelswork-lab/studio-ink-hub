@@ -156,3 +156,7 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [ ] Configure reminder scheduler only after ledger migration, Edge Function and tests are complete.
 
 Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13.md`.
+
+- [x] Make account deletion fail safely to the verified support-email request path while the live `delete-account` function and evidence-retention schema are absent; remove unsupported claims from the in-app delete action.
+- [x] Remove unverified message-report evidence-retention and 24-hour review promises from report UI until the required database migration and moderation operations are deployed.
+- [ ] Complete code and security regression checks for the two UI safety fallbacks; current GitHub Actions run is in progress.
