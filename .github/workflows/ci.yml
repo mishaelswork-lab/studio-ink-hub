@@ -2,9 +2,9 @@ name: ArtSpace CI
 
 on:
   push:
-    branches: [main, launch-readiness-reconciled-2026-12-05]
+    branches: [main, launch-readiness-reconciled-2026-12-05, repair/pr7-premerge-hardening-2026-12-13]
   pull_request:
-    branches: [main]
+    branches: [main, repair/pr7-premerge-hardening-2026-12-13]
 
 permissions:
   contents: read
