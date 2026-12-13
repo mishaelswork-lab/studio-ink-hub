@@ -97,7 +97,8 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] G3. Add Capacitor 8.6.3 dependencies/config/scripts, synchronize Bun/npm lockfiles, and pass web build/unit-test checks in GitHub Actions
 - [x] G4a. Generate and commit Android/iOS project scaffolds; configure app identity `com.tart` and register OAuth callback deep links
 - [ ] G4b. Configure signing and store identifiers outside Git (requires owner developer accounts/credentials)
-- [ ] G5. Native OAuth callback implementation is committed; finish provider/device verification, push registration, permissions, keyboard/status bar and lifecycle behavior
+- [x] G5a. Audit web/native push split and record required Firebase/APNs, token-RLS, scheduler and idempotency work in docs/native-push-readiness-2026-12-13.md.
+- [ ] G5. Native OAuth callback implementation is committed; finish provider/device verification, native push registration, permissions, keyboard/status bar and lifecycle behavior. Web push is implemented but actual delivery is not verified; native push is not implemented.
 - [ ] G6. Re-verify App Store / Play policies, Apple sign-in, account deletion, UGC moderation, privacy disclosures and digital-goods purchase restrictions
 - [ ] G7. Run physical-device QA for Android and iOS, including payment sandbox, chat, uploads, push, account deletion and role boundaries
 - [ ] G8. Prepare store listings, screenshots, age ratings, privacy declarations and release tracks; submit only after explicit owner approval
