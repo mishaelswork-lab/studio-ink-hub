@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useFavorite } from "@/hooks/useFavorite";
 import { shareLink } from "@/lib/share";
 import { ReelCard } from "@/components/discover/ReelCard";
+import { usePublicReels } from "@/hooks/usePublicReels";
+import { ReelsComingSoon } from "@/components/discover/ReelsComingSoon";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -432,14 +434,13 @@ const DesignsFeed = () => {
 
 
 const ReelsFeed = () => {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { data: reels = [], isLoading, isError } = usePublicReels();
+  if (isLoading) return <p className="text-center text-muted-foreground" role="status">Loading reels…</p>;
+  if (isError) return <p className="text-center text-muted-foreground" role="status">Reels could not be loaded. Please try again.</p>;
+  if (!reels.length) return <ReelsComingSoon />;
 
   return (
-    <div
-      ref={scrollRef}
-      className="snap-y snap-mandatory overflow-y-auto space-y-4 scrollbar-hide max-w-lg mx-auto"
-      style={{ maxHeight: "calc(100vh - 14rem)" }}
-    >
+    <div className="snap-y snap-mandatory overflow-y-auto space-y-4 scrollbar-hide max-w-lg mx-auto" style={{ maxHeight: "calc(100vh - 14rem)" }}>
       {reels.map(reel => <ReelCard key={reel.id} reel={reel} />)}
     </div>
   );
