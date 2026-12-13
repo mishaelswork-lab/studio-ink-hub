@@ -14,6 +14,9 @@ import type { Database, Json } from "@/integrations/supabase/types";
 type TableRow<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 type PaymentRow = Pick<TableRow<"payments">, "id" | "booking_id" | "customer_id" | "artist_id" | "amount_minor" | "currency" | "payment_type" | "status" | "provider" | "provider_order_id" | "provider_payment_id" | "created_at">;
 type BookingWithRelations = TableRow<"bookings"> & {
+  artist_response_deadline_at?: string | null;
+  artist_responded_at?: string | null;
+  cancellation_reason?: string | null;
   profiles: Pick<TableRow<"profiles">, "display_name"> | null;
   design_requests: Pick<TableRow<"design_requests">, "brief" | "placement" | "size_description"> | null;
 };
@@ -121,6 +124,14 @@ const ArtistDashboard = () => {
     await supabase.from("artist_certifications").delete().eq("id", id);
     setCerts(prev => prev.filter(c => c.id !== id));
     toast.success("Certification removed");
+  };
+
+  const handleDeclineBooking = async (id: string) => {
+    const rpc = supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const { error } = await rpc("artist_decline_booking", { p_booking_id: id });
+    if (error) { toast.error(error.message || "Booking could not be declined"); return; }
+    toast.success("Booking declined. The full cover-charge refund has been queued.");
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "cancelled", cancellation_reason: "artist_declined" } : b));
   };
 
   const handleConfirmBooking = async (id: string) => {
