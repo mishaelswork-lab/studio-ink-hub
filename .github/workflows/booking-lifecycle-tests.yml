@@ -1,0 +1,46 @@
+name: Booking response and refund lifecycle tests
+
+on:
+  push:
+    branches:
+      - repair/pr7-premerge-hardening-2026-12-13
+    paths:
+      - supabase/migrations/20261213100000_artist_response_window_and_refund_outbox.sql
+      - scripts/test-booking-response-window-fixture.sql
+      - scripts/test-booking-response-window.sql
+      - .github/workflows/booking-lifecycle-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-lifecycle:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare isolated application schema
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-booking-response-window-fixture.sql
+      - name: Apply booking lifecycle migration to ephemeral PostgreSQL
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213100000_artist_response_window_and_refund_outbox.sql
+      - name: Test acceptance, decline, timeout, full refund queue and permissions
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-booking-response-window.sql
