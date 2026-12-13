@@ -19,7 +19,7 @@ const BookingPage = () => {
   const [paying, setPaying] = useState(false);
   const [paymentNeedsSupport, setPaymentNeedsSupport] = useState(false);
   const [pendingBookingId, setPendingBookingId] = useState<string | null>(null);
-  const pendingBookingStorageKey = user && artistId ? `tart:pending-booking:v1:${user.id}:${artistId}` : null;
+  const [pendingBookingSignature, setPendingBookingSignature] = useState<string | null>(null);
   const [form, setForm] = useState({
     serviceType: "Tattoo", date: "", time: "", style: "", placement: "", size: "Medium", description: "",
   });
@@ -74,7 +74,8 @@ const BookingPage = () => {
       // Convert the selected India-local appointment time to an explicit
       // offset timestamp. The database RPC validates availability and creates
       // a short-lived, idempotent hold; clients must not insert bookings directly.
-      let bookingId = pendingBookingId ?? (pendingBookingStorageKey ? window.localStorage.getItem(pendingBookingStorageKey) : null);
+      const bookingIntentSignature = JSON.stringify([artist.id, form.date, form.time, form.serviceType, form.style, form.placement, form.size, form.description]);
+      let bookingId = pendingBookingSignature === bookingIntentSignature ? pendingBookingId : null;
       if (!bookingId) {
         const { startsAt, endsAt } = buildBookingInterval(form.date, form.time, Date.now());
         const bookingBrief = `${form.style.trim()} — ${form.description.trim()}`;
@@ -96,7 +97,7 @@ const BookingPage = () => {
         if (!booking?.booking_id) throw new Error("Could not reserve this appointment slot");
         bookingId = booking.booking_id;
         setPendingBookingId(bookingId);
-        if (pendingBookingStorageKey) window.localStorage.setItem(pendingBookingStorageKey, bookingId);
+        setPendingBookingSignature(bookingIntentSignature);
       }
 
       const orderRes = await supabase.functions.invoke("create-razorpay-order", {
@@ -141,7 +142,7 @@ const BookingPage = () => {
               return;
             }
             setPendingBookingId(null);
-            if (pendingBookingStorageKey) window.localStorage.removeItem(pendingBookingStorageKey);
+            setPendingBookingSignature(null);
             toast.success("Payment successful! Booking request sent.", { description: "Your appointment is awaiting artist confirmation." });
             navigate("/dashboard");
           } catch (error: unknown) {
