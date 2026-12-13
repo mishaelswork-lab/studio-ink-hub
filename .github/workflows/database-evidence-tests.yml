@@ -2,10 +2,14 @@ name: Account deletion and message evidence tests
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - repair/pr7-premerge-hardening-2026-12-13
   push:
     branches:
       - native-release-foundation-2026-12-06
       - audit/native-release-readiness-2026-12-10
+      - repair/pr7-premerge-hardening-2026-12-13
     paths:
       - supabase/migrations/20261209120000_user_references_and_message_evidence.sql
       - scripts/test-account-deletion-evidence-fixture.sql
