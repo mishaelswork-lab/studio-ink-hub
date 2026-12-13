@@ -55,6 +55,15 @@ The migration also uses the client-settable custom GUC `tart.rating_sync` as a b
 12. **Branch reconciliation**: selectively cherry-pick or reimplement only reviewed files from main onto this repair branch. Never merge the 363-ahead/6-behind histories wholesale. Resolve each conflict with the audited branch as the security baseline.
 13. **Verification**: add ephemeral PostgreSQL/Supabase integration fixtures that mirror the live table/column/function contracts. Run SQL migrations, TypeScript, lint, unit tests, Edge Function checks, RLS matrix tests, booking concurrency/idempotency tests, consent tampering tests, Razorpay duplicate/expiry/amount mismatch tests and caller scans. Mark any live provider/device test as not tested unless actually run.
 
+### Push notification implementation findings
+
+The repo already has a web-push foundation (`src/lib/push.ts`, `push_subscriptions`, `send-push`, and a booking-reminders sender), but it is not ready for the requested artist alert:
+- `src/lib/push.ts` contains a placeholder VAPID public key fallback; registration must fail closed when a real server-provided key is unavailable rather than attempt the placeholder.
+- The current subscription model stores Web Push endpoint/keys only. It does not register native APNs/FCM device tokens, so native push delivery is not established.
+- Existing `send-push` accepts only internal cron/service-role bearer secrets, which is a useful server-only boundary. Reuse a shared sender rather than creating another unrestricted endpoint.
+- Existing booking-reminders code still selects legacy booking columns (`date`, `time`, `customer_name`) absent from the verified live `bookings` table. Do not copy this function as the basis for artist-request alerts; refactor it against `starts_at`/`ends_at` and current ownership joins.
+- Push payloads should carry only opaque booking IDs and a deep-link path; the app must fetch authorized booking details after sign-in. Never include sensitive tattoo/health/design descriptions in lock-screen notification text.
+
 ## Explicit non-actions
 
 - No production SQL/migration was applied.
@@ -66,6 +75,6 @@ The migration also uses the client-settable custom GUC `tart.rating_sync` as a b
 
 ## Owner inputs needed before final implementation
 - Approve the exact booking-consent/waiver text and policy version/hash (legal review).
-- Confirm the proposed high-priority notification preference defaults and whether artists can enable persistent foreground ringing (recommend opt-in, with system notification settings respected).
+- Approve the proposed high-priority notification preference defaults (recommend opt-in persistent foreground alert; device notification settings always respected).
 - Confirm refund policy details beyond the stated full cover-charge refund after 30 minutes without acceptance (e.g. payment gateway fees and timing; recommend customer receives the full cover charge).
 - Confirm whether referral discounts are required for launch; recommendation is to disable them until the absent live schema and atomic redemption path are implemented and tested.
