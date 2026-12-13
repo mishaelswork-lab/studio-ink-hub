@@ -52,3 +52,13 @@ This is a selective port plan. Do not merge the divergent histories or apply the
 - No copying of incompatible migrations or direct-client payment/booking writes.
 - Reconcile source files against live schema and current native/security branch before each code port.
 - Mark CI/device/provider checks only after actually running them.
+
+
+## Implementation update
+
+- Implemented `buildBookingInterval` with strict date/time validation and a fixed 60-minute interval.
+- Updated BookingPage to pass the one-hour UTC interval to the existing `create_booking_hold` RPC. Removed the browser-local notification pretending to notify the artist; server/device push remains a separate pending task.
+- Added focused unit tests for India offset conversion, noon/midnight, invalid dates/times and past times.
+- Added `usePublicReels` querying approved reels and active-artist rows; database RLS remains authoritative. Discovery now loads this query, shows loading/error/empty states and has no mock reel fallback.
+- GitHub content writes verified on the repair branch. No CI workflow run or combined status was reported for these commits; tests/build and browser/RLS role-matrix checks remain NOT TESTED.
+- No production database migration, deployment, payment, merge or Lovable edit was performed.
