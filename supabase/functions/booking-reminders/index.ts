@@ -17,24 +17,32 @@ Deno.serve(async (req) => {
     const now = new Date();
     const in75 = new Date(now.getTime() + 75 * 60 * 1000);
 
-    const { data: bookings } = await supabase
+    const { data: bookings, error: bookingsError } = await supabase
       .from("bookings")
-      .select("id, customer_id, customer_name, date, time, artist_id, artists(name)")
+      .select("id, customer_id, starts_at, artists(name)")
       .eq("status", "confirmed")
-      .gte("date", now.toISOString().slice(0, 10))
-      .lte("date", in75.toISOString().slice(0, 10));
+      .gte("starts_at", now.toISOString())
+      .lte("starts_at", in75.toISOString());
+
+    if (bookingsError) throw bookingsError;
 
     let sent = 0;
     for (const b of bookings || []) {
       if (!b.customer_id) continue;
-      const start = new Date(`${b.date}T${b.time}:00+05:30`);
+      const start = new Date(b.starts_at);
+      if (Number.isNaN(start.getTime())) continue;
       const minsLeft = Math.round((start.getTime() - now.getTime()) / 60000);
-      const hit = [60, 30, 15].find(m => Math.abs(minsLeft - m) <= 2);
+      const hit = [60, 30, 15].find(m => Math.abs(minsLeft - m) <= 1);
       if (!hit) continue;
       const artistName = (b as any).artists?.name || "your artist";
+      const localTime = start.toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "numeric",
+        minute: "2-digit",
+      });
       await sendPushToUser(b.customer_id, {
         title: `Booking in ${hit} min`,
-        body: `Your session with ${artistName} starts at ${b.time}. Get ready!`,
+        body: `Your session with ${artistName} starts at ${localTime}. Get ready!`,
         url: "/dashboard",
         tag: `booking-${b.id}-${hit}`,
       });
