@@ -46,7 +46,7 @@ export const ReportDialog = ({ open, onOpenChange, contentType, contentId, label
     });
     setSubmitting(false);
     if (error) { toast.error("Could not submit the report. Please try again."); return; }
-    toast.success("Report received — our team reviews flagged content within 24 hours.");
+    toast.success("Report received — our moderation team will review it.");
     setReason("");
     setDetails("");
     onOpenChange(false);
@@ -62,7 +62,7 @@ export const ReportDialog = ({ open, onOpenChange, contentType, contentId, label
         </DialogHeader>
         <div className="space-y-3 mt-1">
           <p className="text-muted-foreground text-xs">
-            Report messages that are abusive, threatening, fraudulent, exploitative or otherwise unsafe. When a chat message is reported, the relevant conversation context is preserved in a restricted evidence record for authorised review, including if an account is later deleted.
+            Report content that is abusive, threatening, fraudulent, exploitative or otherwise unsafe. Reports are available to authorised moderation staff. Avoid including unnecessary personal or payment information.
           </p>
           <div className="space-y-1.5">
             {REASONS.map(r => (
