@@ -52,6 +52,10 @@ Deno.serve(async (req) => {
       .select("id, provider_payment_id, amount_minor, currency, provider_refund_id")
       .eq("status", "submitted")
       .not("provider_refund_id", "is", null)
+      // Poll in bounded batches; updating updated_at below prevents one slow
+      // provider refund from monopolizing every scheduled invocation.
+      .lt("updated_at", new Date(Date.now() - 60_000).toISOString())
+      .order("updated_at", { ascending: true })
       .limit(100);
     if (submittedError) throw submittedError;
 
@@ -61,7 +65,17 @@ Deno.serve(async (req) => {
           `https://api.razorpay.com/v1/refunds/${encodeURIComponent(row.provider_refund_id)}`,
           { headers: authHeader },
         );
-        if (!response.ok) { result.errors++; continue; }
+        if (!response.ok) {
+          const { error } = await admin.rpc("record_booking_refund_result", {
+            p_refund_request_id: row.id,
+            p_status: "submitted",
+            p_provider_refund_id: row.provider_refund_id,
+            p_error: `Razorpay refund status check returned ${response.status}`,
+          });
+          if (error) throw error;
+          result.errors++;
+          continue;
+        }
         const refund = await response.json();
         if (refund.payment_id !== row.provider_payment_id ||
             Number(refund.amount) !== Number(row.amount_minor) ||
@@ -82,15 +96,36 @@ Deno.serve(async (req) => {
           });
           if (error) throw error;
           result.processed++;
+        } else if (refund.status === "pending") {
+          const { error } = await admin.rpc("record_booking_refund_result", {
+            p_refund_request_id: row.id, p_status: "submitted",
+            p_provider_refund_id: refund.id,
+          });
+          if (error) throw error;
         } else if (refund.status === "failed") {
-          await admin.rpc("record_booking_refund_result", {
+          const { error } = await admin.rpc("record_booking_refund_result", {
             p_refund_request_id: row.id, p_status: "manual_review",
             p_provider_refund_id: refund.id, p_error: "Razorpay reports refund failed",
           });
+          if (error) throw error;
+          result.manual_review++;
+        } else {
+          const { error } = await admin.rpc("record_booking_refund_result", {
+            p_refund_request_id: row.id, p_status: "manual_review",
+            p_provider_refund_id: refund.id,
+            p_error: `Unexpected Razorpay refund status: ${String(refund.status)}`,
+          });
+          if (error) throw error;
           result.manual_review++;
         }
       } catch (error) {
         console.error("Refund status reconciliation failed", row.id, error);
+        const { error: persistError } = await admin.rpc("record_booking_refund_result", {
+          p_refund_request_id: row.id, p_status: "submitted",
+          p_provider_refund_id: row.provider_refund_id,
+          p_error: error instanceof Error ? error.message : "Refund status reconciliation failed",
+        });
+        if (persistError) console.error("Could not persist refund polling backoff", row.id, persistError);
         result.errors++;
       }
     }
