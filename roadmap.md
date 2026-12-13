@@ -150,7 +150,7 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [x] Identify report INSERT column-grant issue: authenticated can currently populate moderator-only `admin_notes` and `reviewed_at` fields despite pending-report RLS check.
 - [x] Document reminder idempotency design and explain why external push delivery cannot guarantee exactly-once after ambiguous crashes.
 - [ ] Generate reminder delivery migration using `supabase migration new` once CLI is available; add claim/lease RPC and concurrency/retry tests.
-- [ ] Generate report-column privilege hardening migration using `supabase migration new`; test user report insert and deny moderator-column tampering.
+- [x] Add report-column privilege hardening migration and isolated PostgreSQL regression fixture/workflow; workflow passed on repair branch (run 49128936654). Production migration remains unapplied.
 - [ ] Reconcile and explicitly approve production migration for durable user references/message evidence before deploying `delete-account`.
 - [ ] Deploy and test `delete-account` only after the required database schema is live; keep support email route until then.
 - [ ] Configure reminder scheduler only after ledger migration, Edge Function and tests are complete.
@@ -159,16 +159,25 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 
 - [x] Make account deletion fail safely to the verified support-email request path while the live `delete-account` function and evidence-retention schema are absent; remove unsupported claims from the in-app delete action.
 - [x] Remove unverified message-report evidence-retention and 24-hour review promises from report UI until the required database migration and moderation operations are deployed.
-- [ ] Complete code and security regression checks for the two UI safety fallbacks; current GitHub Actions run is in progress.
+- [x] Complete CI regression checks for the account-deletion support-email and report-dialog safety fallbacks; account-evidence workflow passed (run 49128936641).
 
 
 ## Checkout retry safety — 13 Dec 2026
 - [x] Keep the booking submit lock active while the Razorpay checkout modal is open; release it on dismissal or pre-payment setup failure rather than immediately after `open()` returns.
 - [x] Catch payment-verification invocation failures and prevent another checkout attempt in the current page session when payment outcome is uncertain; direct the customer to support instead of risking an accidental duplicate payment.
-- [ ] Add server-side idempotency for Razorpay order creation per booking/payment intent. The current UI guard is not a security or cross-session guarantee; production retry protection remains a launch blocker until enforced transactionally by the backend.
+- [ ] Add server-side idempotency and provider-order recovery for Razorpay cover-charge, membership and featured-boost intents. Source review confirmed provider order creation currently precedes DB persistence and no stable receipt/idempotency key is used; design and test requirements recorded in `docs/live-security-and-reminder-idempotency-audit-2026-12-13.md`. Requires Supabase CLI + normal repo workspace before migration creation. This is a P1 launch blocker.
 - [ ] Re-run CI on this branch and browser-test checkout open, dismiss, captured-payment verification success, verification rejection and network failure. GitHub Actions did not return runs for the connector-created commits, so these changes are not yet CI-verified.
 
 
 ## Auth context type hardening — 13 Dec 2026
 - [x] Replace untyped `any` artist-profile and role state in AuthContext with generated Supabase `artists.Row` and `app_role` types; runtime behavior and role-fetch authority are unchanged.
 - [ ] Verify app/tooling TypeScript and changed-file lint in GitHub Actions. The GitHub connector returned no workflow runs for commits created during this session; do not treat this change as tested.
+
+
+## CI verification — repair branch, 13 Dec 2026
+- [x] Account deletion/message-evidence migration isolated PostgreSQL workflow passed (run 49128936641).
+- [x] Content-report INSERT-column grants isolated PostgreSQL workflow passed (run 49128936654).
+- [x] Booking response/refund lifecycle isolated PostgreSQL workflow passed (run 49128936820).
+- [x] Main CI quality job passed (run 49128936706); npm-lockfile-sync was skipped.
+- [ ] Repeat full migration-history replay and hosted-schema reconciliation; the isolated account-evidence fixture does not prove full historical migration chain compatibility.
+- [ ] Apply no production migrations until owner explicitly approves the reviewed migration package.
