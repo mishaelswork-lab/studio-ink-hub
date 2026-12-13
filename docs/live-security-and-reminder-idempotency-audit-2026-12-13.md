@@ -61,3 +61,15 @@ The Supabase CLI is not installed in this environment and external network acces
 - `scripts/test-account-deletion-evidence.sql`
 - `supabase/functions/delete-account/index.ts`
 - `supabase/functions/booking-reminders/index.ts`
+
+
+## Extended live checks
+
+- Artist profiles: public SELECT is limited to active artists; owners read their own profile and admins have a separate read policy.
+- Portfolio items: public SELECT requires approved portfolio content and an active artist; owner insert is forced to `approved = false`; owner delete and admin review paths are separate.
+- Artist certifications: public SELECT requires verified certification and an active artist; owner insert is forced unverified; only admins can update verification.
+- Designs: public SELECT requires `is_public = true` and either no artist owner or an active artist.
+- Featured artists: public SELECT requires active, unexpired feature and active artist.
+- Platform settings: public read is limited to the explicit safe key allow-list; insert/update are admin-only.
+- `artist_leads`, `availability_exceptions`, `instagram_connections`, and `instagram_oauth_states` have RLS enabled, no client policies, and no `anon`/`authenticated` table privileges in the inspected live grants. They are backend-only/fail-closed.
+- `admin_audit_log` has authenticated SELECT only, protected by admin RLS; no client insert/update/delete grant was found.
