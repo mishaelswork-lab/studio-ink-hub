@@ -14,7 +14,7 @@ create or replace function public.enforce_one_hour_booking_duration()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
+as $duration$
 begin
   if new.ends_at is distinct from new.starts_at + interval '1 hour' then
     raise exception 'Appointments must be exactly one hour'
@@ -22,7 +22,7 @@ begin
   end if;
   return new;
 end;
-$;
+$duration$;
 revoke all on function public.enforce_one_hour_booking_duration() from public, anon, authenticated;
 drop trigger if exists trg_enforce_one_hour_booking_duration on public.bookings;
 create trigger trg_enforce_one_hour_booking_duration
