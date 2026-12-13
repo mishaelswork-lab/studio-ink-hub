@@ -143,7 +143,6 @@ const BookingPage = () => {
       rzp.open();
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Booking failed");
-    } finally {
       setPaying(false);
     }
   };
