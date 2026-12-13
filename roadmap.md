@@ -165,7 +165,7 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 ## Checkout retry safety — 13 Dec 2026
 - [x] Keep the booking submit lock active while the Razorpay checkout modal is open; release it on dismissal or pre-payment setup failure rather than immediately after `open()` returns.
 - [x] Catch payment-verification invocation failures and prevent another checkout attempt in the current page session when payment outcome is uncertain; direct the customer to support instead of risking an accidental duplicate payment.
-- [ ] Add server-side idempotency and provider-order recovery for Razorpay cover-charge, membership and featured-boost intents. Source review confirmed provider order creation currently precedes DB persistence and no stable receipt/idempotency key is used; design and test requirements recorded in `docs/live-security-and-reminder-idempotency-audit-2026-12-13.md`. Requires Supabase CLI + normal repo workspace before migration creation. This is a P1 launch blocker.
+- [x] Fix Razorpay order persistence/recovery on repair branch without schema changes: deterministic payment-attempt UUID, payment row inserted before provider call, unique stable receipt, provider receipt lookup/recovery, strict order attribution, and same-intent retries for booking/membership/boost callers. See `docs/live-security-and-reminder-idempotency-audit-2026-12-13.md`.
 - [ ] Re-run CI on this branch and browser-test checkout open, dismiss, captured-payment verification success, verification rejection and network failure. GitHub Actions did not return runs for the connector-created commits, so these changes are not yet CI-verified.
 
 
@@ -181,3 +181,15 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 - [x] Main CI quality job passed (run 49128936706); npm-lockfile-sync was skipped.
 - [ ] Repeat full migration-history replay and hosted-schema reconciliation; the isolated account-evidence fixture does not prove full historical migration chain compatibility.
 - [ ] Apply no production migrations until owner explicitly approves the reviewed migration package.
+
+
+## Razorpay order recovery — 13 Dec 2026
+- [x] Verify live payments schema supports pre-provider attempt persistence: UUID primary key, nullable unique provider_order_id, JSONB metadata.
+- [x] Implement deterministic per-user/payment-intent payment row before Razorpay Orders API request.
+- [x] Add stable unique provider receipt and recovery lookup by receipt before any new provider order.
+- [x] Validate recovered provider order receipt, amount, currency, user, payment attempt and payment type before linking.
+- [x] Persist client retry identity for membership and featured boosts; cover-charge uses booking-specific stable intent key and retains the hold across same-page retries.
+- [x] Add Deno unit tests for deterministic IDs, receipt constraints and provider order mismatch rejection.
+- [x] CI run 49131577141 passed: changed-file lint, app/tooling TypeScript, production build, Deno helper tests, Edge Function type-check and app unit tests.
+- [ ] Razorpay sandbox fault-injection tests and provider race/delayed-lookup tests.
+- [ ] Deploy Edge Function and matching client together after explicit owner approval; no production deployment performed.
