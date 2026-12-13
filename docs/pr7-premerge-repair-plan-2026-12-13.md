@@ -22,7 +22,7 @@ Its inspected body enforces authenticated caller, locks a non-deleting profile, 
 ### payments
 The live `public.payments` columns include:
 `id, booking_id, provider, provider_order_id, provider_payment_id, amount_minor, currency, status, created_at, customer_id, artist_id, payment_type, provider_signature, metadata`.
-The PR's Edge Functions instead use fields such as `razorpay_order_id`, `amount`, and payment status `pending/completed`; live finalization expects provider `razorpay`, status `created/pending`, amount in minor units, and the `provider_order_id` / `provider_payment_id` fields.
+The PR's Edge Functions instead use fields such as `razorpay_order_id`, `amount`, and payment status `pending/completed`; live finalization expects provider `razorpay`, status `created/pending`, amount in minor units, and the `provider_order_id` / `provider_payment_id` fields. The live `payments` table has unique constraints on provider order and payment IDs, but the Edge Functions in the PR do not use those live field names or invoke the existing finalizer. Their direct table updates can partially succeed and leave entitlements inconsistent.
 The live SECURITY DEFINER `public.finalize_razorpay_payment(uuid,text,text)` is service-role-only and locks/validates the payment and booking before atomically applying cover-charge, membership or featured-boost entitlements. Route verified payments through this RPC; do not duplicate finalization in multiple non-transactional Edge Function updates.
 
 ### consent_records
@@ -30,8 +30,14 @@ Live columns are `id,user_id,anon_id,purpose,granted,policy_version,user_agent,c
 The PR inserts consent after creating a booking, ignores insert errors, and does not bind the evidence to a booking or persist the exact policy text/hash. This must be redesigned.
 
 ### referrals and ratings
-The live catalog query found **no `public.referrals` relation**. The live `public.artists` columns found no `rating` column. Therefore migration 0007's referral trigger and artist rating trigger cannot be applied to this live schema as written. Do not create a referrals table or add a rating column as a quick fix without reconciling the complete source migration history, existing UI contracts, pricing policy, and product decision.
+The live catalog query found **no `public.referrals` relation** and no `rating` column on `public.artists`. The source migration `20260415054508_d8e883a1-711d-4d84-9e25-c2a5f7341a1b.sql` does define `public.referrals`, but that migration is not reflected in the live catalog/ledger state; this is migration drift, not proof that the feature schema never existed. Migration 0007 therefore cannot be applied to this live schema as written. Do not create a referrals table or add a rating column as a quick fix without reconciling the complete migration history, existing UI contracts, pricing policy, and product decision. The live `reviews` table already has a unique booking constraint, pending/approved/rejected status, a completed-booking customer insert policy, and approved-review public visibility for active artists. Preserve those rules.
 The migration also uses the client-settable custom GUC `tart.rating_sync` as a bypass. Replace that design with a non-client-executable private helper / trigger-depth or narrowly scoped database mechanism that cannot be forged by an authenticated caller. Do not grant authenticated execution on trigger helpers.
+
+### Additional verification: AI and reels
+
+- GitHub code search on the current default branch found no application call to `ai-chat` or `tattoo-suggest`. The app's AI Consultant invokes `generate-tattoo-designs`; `tattoo-suggest` appears only in telemetry allow-list strings. This suggests removal is likely safe for current callers, but exact PR-head and native/deployed configuration scans are still required before confirming.
+- Live RLS for `reels` includes: public SELECT only when `moderation_status='approved'` and the linked artist has `status='active'`; owner SELECT through `artists.user_id = auth.uid()`; and admin SELECT through `user_roles`. The public discovery hook also filters approved moderation status. This is a sound baseline; still run role-matrix tests and confirm the PR did not alter these policies or broaden grants.
+- Live `artists` public SELECT policy is `status='active'`, while the PR frontend uses `application_status='approved'` in places. This is another schema vocabulary mismatch to reconcile in the affected UI files.
 
 ## Required repairs
 
