@@ -19,10 +19,11 @@ Status: implementation prepared on the repair branch; not deployed and not appli
 `supabase/migrations/20261213100000_artist_response_window_and_refund_outbox.sql`
 
 - Adds `artist_response_deadline_at`, `artist_responded_at`, and `cancellation_reason` additively.
+- Enforces exactly one-hour booking intervals with a database trigger on insert/reschedule, preserving historical rows without allowing modified clients to create longer new appointments.
 - Starts the response deadline in a trigger when verified payment changes the booking to paid/pending. Existing paid/pending rows receive a 30-minute grace window when the migration is eventually applied.
 - Replaces `artist_confirm_booking(uuid)` with a row-locked, deadline-enforcing version.
 - Adds owner-authorized `artist_decline_booking(uuid)`.
-- Adds service-role-only `expire_unanswered_bookings(integer)`; it uses row locks and `SKIP LOCKED` to avoid racing artist acceptance.
+- Adds service-role-only `expire_unanswered_bookings(integer)`; it uses row locks and `SKIP LOCKED` to avoid racing artist acceptance. An expired booking missing its captured payment record remains pending for reconciliation but no longer aborts the entire timeout batch.
 - Adds a private `booking_refund_requests` outbox with unique payment and idempotency constraints, no client grants, and RLS enabled.
 - Adds service-role-only claim/result RPCs for the refund worker.
 
@@ -57,7 +58,7 @@ Razorpay's documented refund API supports `X-Refund-Idempotency`; retries must r
 3. Add the artist incoming-booking push notification and optional foreground alarm. Do not promise a phone-call-style alert when OS permissions, DND, force-stop or platform policy prevent it.
 4. Booking-specific consent evidence and payment-order gating remain separate. The final indemnity/permission-slip wording and policy version require owner/legal approval; do not invent or freeze legal terms.
 5. Verify the generated Supabase TypeScript types after the migration is approved/applied and remove the temporary RPC type cast in ArtistDashboard.
-6. Re-run the ephemeral PostgreSQL workflow after subsequent changes, verify the reordered CI build-before-Deno step, and complete browser role tests plus Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
+6. Re-run the ephemeral PostgreSQL workflow after the one-hour trigger and missing-payment isolation regression additions, verify the reordered CI build-before-Deno step, and complete browser role tests plus Razorpay sandbox tests before considering release. No real charges or refunds are part of this work.
 
 ## Safety boundary
 
