@@ -235,10 +235,10 @@ begin
   if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
-  update public.booking_refund_requests
-  set status = 'manual_review', last_error = coalesce(last_error, 'Retry limit exceeded'),
+  update public.booking_refund_requests r
+  set status = 'manual_review', last_error = coalesce(r.last_error, 'Retry limit exceeded'),
       lease_expires_at = null, updated_at = now()
-  where status = 'processing' and attempts >= 12 and lease_expires_at <= now();
+  where r.status = 'processing' and r.attempts >= 12 and r.lease_expires_at <= now();
   return query
   with candidate as (
     select r.id from public.booking_refund_requests r
