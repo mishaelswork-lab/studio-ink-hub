@@ -7,6 +7,28 @@ alter table public.bookings
   add column if not exists artist_responded_at timestamptz,
   add column if not exists cancellation_reason text;
 
+-- Enforce the product's fixed one-hour appointment duration in the database.
+-- A trigger (rather than a validated CHECK constraint) preserves historical
+-- bookings while preventing new or rescheduled bookings from bypassing it.
+create or replace function public.enforce_one_hour_booking_duration()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $
+begin
+  if new.ends_at is distinct from new.starts_at + interval '1 hour' then
+    raise exception 'Appointments must be exactly one hour'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
+$;
+revoke all on function public.enforce_one_hour_booking_duration() from public, anon, authenticated;
+drop trigger if exists trg_enforce_one_hour_booking_duration on public.bookings;
+create trigger trg_enforce_one_hour_booking_duration
+before insert or update of starts_at, ends_at on public.bookings
+for each row execute function public.enforce_one_hour_booking_duration();
+
 alter table public.bookings
   drop constraint if exists bookings_cancellation_reason_check;
 alter table public.bookings
