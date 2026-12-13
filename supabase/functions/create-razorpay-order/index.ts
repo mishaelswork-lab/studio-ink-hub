@@ -1,4 +1,5 @@
 import { requireUser, guardCors } from "../_shared/guard.ts";
+import { isMatchingRazorpayOrder, razorpayReceiptForAttempt, stablePaymentAttemptId } from "../_shared/payment-attempt.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const json = (body: unknown, status = 200) =>
@@ -6,22 +7,6 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { ...guardCors, "Content-Type": "application/json" },
   });
-
-type RazorpayOrder = {
-  id?: string;
-  amount?: number;
-  currency?: string;
-  receipt?: string;
-  notes?: Record<string, unknown>;
-};
-
-const stableAttemptId = async (value: string): Promise<string> => {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-  digest[6] = (digest[6] & 0x0f) | 0x50;
-  digest[8] = (digest[8] & 0x3f) | 0x80;
-  const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: guardCors });
@@ -117,8 +102,8 @@ Deno.serve(async (req) => {
 
     // Deterministic primary key makes retries/concurrent calls for the same
     // authenticated purchase intent converge on one durable payment row.
-    const paymentId = await stableAttemptId(`tart-payment-v1|${user.id}|${paymentType}|${requestKey}`);
-    const receipt = `tart_${paymentId.replaceAll("-", "")}`; // 37 chars; Razorpay limit is 40.
+    const paymentId = await stablePaymentAttemptId(`tart-payment-v1|${user.id}|${paymentType}|${requestKey}`);
+    const receipt = razorpayReceiptForAttempt(paymentId); // 37 chars; Razorpay limit is 40.
     const attemptMetadata = {
       ...metadata,
       request_idempotency_key: requestKey,
@@ -178,14 +163,7 @@ Deno.serve(async (req) => {
       return matches[0] ?? null;
     };
 
-    const validProviderOrder = (order: RazorpayOrder | null): order is RazorpayOrder & { id: string } =>
-      !!order && !!order.id &&
-      order.receipt === receipt &&
-      Number(order.amount) === amountMinor &&
-      order.currency === "INR" &&
-      order.notes?.user_id === user.id &&
-      order.notes?.payment_attempt_id === paymentId &&
-      order.notes?.payment_type === paymentType;
+    const expectedOrder = { receipt, amountMinor, userId: user.id, paymentId, paymentType };
 
     let order: RazorpayOrder | null = null;
     if (paymentRow.provider_order_id) {
@@ -195,7 +173,7 @@ Deno.serve(async (req) => {
       );
       if (!response.ok) return json({ error: "Recorded provider order could not be verified. Contact support before retrying." }, 503);
       order = await response.json();
-      if (!validProviderOrder(order)) return json({ error: "Recorded provider order does not match this payment attempt." }, 409);
+      if (!isMatchingRazorpayOrder(order, expectedOrder)) return json({ error: "Recorded provider order does not match this payment attempt." }, 409);
     } else {
       try {
         order = await lookupOrderByReceipt();
