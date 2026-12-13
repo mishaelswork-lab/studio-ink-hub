@@ -1,0 +1,63 @@
+# Live security and operational findings — 13 Dec 2026
+
+Scope: read-only inspection of the approved Tartspace project `ufvabnxcpxhusbdgunmb` and the repair branch. No production SQL, deployment, secrets, or user data were changed.
+
+## P1 — Account deletion is not deployable safely in the current live state
+
+The repair-branch deletion Edge Function calls `public.prepare_account_deletion(uuid)` and expects the database to preserve reported conversations and return `preserved_reported_conversations`.
+
+Live checks show:
+- The only deployed Edge Functions are `verify-razorpay-payment` and `create-razorpay-order`; `delete-account` is not deployed.
+- The live database does not contain `private.user_reference_map` or `private.message_report_evidence`.
+- The live database has no message-evidence capture trigger.
+- Booking/payment durable reference columns are absent.
+- The live `prepare_account_deletion` function does not contain the reported-conversation preservation path. Its current body deletes participant conversations/messages and nulls customer links on bookings/payments.
+
+The intended additive migration exists on the repair branch at `supabase/migrations/20261209120000_user_references_and_message_evidence.sql`, with an isolated PostgreSQL fixture/test at `scripts/test-account-deletion-evidence-fixture.sql` and `scripts/test-account-deletion-evidence.sql`. It is not in live migration history.
+
+**Required order:** use the project Supabase CLI to generate/verify migration workflow and reconcile migration history; rerun the isolated test; obtain explicit owner approval for production migration; verify live schema/function/trigger; only then deploy `delete-account` and verify Auth deletion + retained report evidence. Do not deploy the Edge Function before the database migration. Keep the support-email request path available until the in-app path is live and tested.
+
+## P1 — Report INSERT grants expose moderator-only columns
+
+Live `content_reports` RLS has an INSERT policy requiring the authenticated reporter, pending status, and null `reviewed_by`. However, authenticated currently has INSERT privilege on every column, including `admin_notes` and `reviewed_at`. The policy does not require those two fields to be null. A direct API caller can therefore populate moderator-only metadata on a pending report.
+
+**Recommended additive fix:** revoke table-level INSERT from authenticated and grant INSERT only on `reporter_id, content_type, content_id, reason, details`; retain defaults for id/created_at/status and keep the existing RLS check. Verify the application insert still works and direct attempts to set `admin_notes`, `reviewed_at`, `reviewed_by`, or `status` fail. Do not change the admin update policy. Create the migration with `supabase migration new` when the CLI is available; do not apply it to production without explicit approval.
+
+## Reminder delivery idempotency — required before scheduler activation
+
+The current `booking-reminders` function queries confirmed bookings in the next 75 minutes and sends reminders when the rounded remaining time is within one minute of 60, 30, or 15 minutes. It has no durable delivery record, so repeated scheduler invocations can send the same reminder again.
+
+Recommended design:
+- Private, service-role-only delivery table with unique key `(booking_id, reminder_offset_minutes)`, allowed offsets 60/30/15, timestamps, attempt count, state, lease, and bounded error metadata.
+- A single service-role-only database claim RPC atomically inserts/claims a due reminder and uses row locks/lease expiry so concurrent scheduler runs cannot claim the same row.
+- Record successful provider acceptance and delivery attempts; retry only known failures with bounded backoff. An ambiguous process crash after provider acceptance but before recording success can still cause a duplicate: Web Push does not provide an end-to-end exactly-once guarantee. Keep a deterministic notification tag based on booking ID + offset so clients can replace duplicate visible notifications.
+- Do not put tattoo/design details or other sensitive content in lock-screen payloads.
+- Do not enable the scheduler until the migration, Edge Function, retry behavior and duplicate/concurrency tests pass.
+
+The Supabase CLI is not installed in this environment and external network access from the working container is unavailable. Per the Supabase project workflow, a migration must be created with `supabase migration new`; therefore no migration filename was improvised and no DDL was added to production. The next safe step is to restore the CLI in the repo's normal development environment, create the migration properly, then run the ephemeral PostgreSQL CI suite.
+
+## Additional access-control checks
+
+- Bookings: client roles have SELECT only; RLS restricts rows to customer, artist owner, or admin.
+- Messages: participant SELECT/INSERT; UPDATE column grant is `read_at` only, with participant/block checks.
+- Conversations: participant-only SELECT with mutual-block exclusion.
+- User blocks: owner-only SELECT/INSERT/DELETE.
+- Reviews: customer insert requires completed booking; public SELECT requires approved review and active artist.
+- Reels: public SELECT requires approved moderation status and active artist.
+- Storage buckets `portfolio-private` and `portfolio-reels` are private. Object policies restrict access to the owning artist and path; avatar object access is scoped to the authenticated user's own avatar path.
+- Account deletion RPC is service-role-only in live ACL. This is appropriate; do not grant authenticated execution.
+
+## Verification and status
+
+- Verified: live schema objects/columns, migration history, Edge Function inventory, table grants, RLS policies and storage object policies using read-only queries.
+- Failed / gap found: in-app deletion Edge Function is not deployed; required account-reference/evidence migration is absent live; report INSERT grants allow setting moderator-only columns.
+- Not tested: production browser role tests, real Web Push delivery, physical devices, Razorpay sandbox and account deletion end-to-end.
+- Not changed: production database, Edge Functions, secrets, scheduler, payments, DNS, branches/PR merge state.
+
+## Source files
+
+- `supabase/migrations/20261209120000_user_references_and_message_evidence.sql`
+- `scripts/test-account-deletion-evidence-fixture.sql`
+- `scripts/test-account-deletion-evidence.sql`
+- `supabase/functions/delete-account/index.ts`
+- `supabase/functions/booking-reminders/index.ts`
