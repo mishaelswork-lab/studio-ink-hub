@@ -87,3 +87,22 @@ A fresh read-only inspection of the live deployed Edge Functions and database co
 - Platform settings: public read is limited to the explicit safe key allow-list; insert/update are admin-only.
 - `artist_leads`, `availability_exceptions`, `instagram_connections`, and `instagram_oauth_states` have RLS enabled, no client policies, and no `anon`/`authenticated` table privileges in the inspected live grants. They are backend-only/fail-closed.
 - `admin_audit_log` has authenticated SELECT only, protected by admin RLS; no client insert/update/delete grant was found.
+
+
+## P1 — Razorpay order creation is not retry-safe across ambiguous failures
+
+A branch-source review of `create-razorpay-order`, `verify-razorpay-payment`, and all three checkout callers (cover charge, membership, featured boost) found:
+
+- The order Edge Function calculates prices and entitlements server-side and validates booking/customer or artist ownership before checkout. Preserve these checks.
+- It currently creates the Razorpay order first, then inserts the corresponding `payments` row. If the provider creates the order but the database insert fails or times out, the provider order is orphaned and the customer is told not to retry.
+- The order request does not include a stable provider receipt or idempotency identity. Cover-charge UI generates a new booking-hold key for a new hold; membership and featured-boost callers also send no payment-attempt key. None of these client patterns provides cross-session retry safety.
+- Verification checks HMAC signature, order ownership, INR currency, recorded amount, provider captured status and then invokes `finalize_razorpay_payment`. Keep this as the sole successful payment finalizer; do not add a second success mutation path.
+- The live payments schema inspected earlier has no provider-receipt or request-idempotency columns. No payment-recovery migration or Edge Function was changed in this task.
+
+**Required design before implementation:** create a durable payment-attempt row and unique request identity before contacting Razorpay; derive a unique provider receipt from the attempt ID (within Razorpay's receipt length limit); use a transactional claim/lease to prevent concurrent duplicate provider calls; on ambiguous provider responses, recover by querying Razorpay orders by that receipt and validate amount, currency, notes and ownership before reusing the order. If no matching order exists, retry with the same receipt and handle duplicate-receipt responses by looking up the existing order. Persist the recovered order against the same payment attempt. Keep the existing signature/capture checks and canonical finalizer unchanged.
+
+The idempotency-key lifecycle must be defined separately for booking cover charges, lifetime membership and featured boosts. A retry must reuse the same intent key; a genuinely new purchase must create a new key. Never accept a client-supplied amount or treat client-side locks as authoritative.
+
+**Required tests:** concurrent same-key requests create one attempt/order; same key with altered user/type/booking/artist/amount is rejected; provider timeout before/after order creation recovers by receipt; DB write failure after provider success recovers; duplicate receipt resolves to the original order; provider lookup mismatch fails closed; captured verification remains idempotent; finalizer failure never triggers a second charge; separate purchase intent gets a separate order.
+
+**Environment limit:** the Supabase CLI and a local repository checkout are unavailable in this working environment. The payment recovery schema is not yet grounded in a generated migration or disposable full-schema fixture. Do not improvise a production migration or alter deployed functions. Resume in the normal repo workspace with the Supabase CLI, create the migration using `supabase migration new`, add an isolated PostgreSQL test fixture/workflow, then implement the Edge Function and caller changes together.
