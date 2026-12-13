@@ -24,7 +24,8 @@ const ProtectedRoute = ({ children, requiredRole, redirectTo = "/login" }: Props
         const { data, error } = await supabase.functions.invoke("verify-admin", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
-        if (!cancelled) setServerChecked(!error && (data as any)?.isAdmin === true);
+        const result = data as { isAdmin?: boolean } | null;
+        if (!cancelled) setServerChecked(!error && result?.isAdmin === true);
       } catch {
         if (!cancelled) setServerChecked(false);
       }
