@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
             body: JSON.stringify({
               amount: Number(job.amount_minor),
               receipt: job.idempotency_key,
-              notes: { booking_id: job.payment_id, reason: "artist_unavailable" },
+              notes: { reason: "artist_unavailable" },
             }),
           },
         );
