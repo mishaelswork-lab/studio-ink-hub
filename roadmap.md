@@ -115,3 +115,14 @@ Do not implement these features yet. Finish and verify the build repair, OG allo
 - [ ] Razorpay live provider sandbox transaction and real customer/artist/admin browser permission tests require owner test accounts/credentials.
 - [x] Prepared scripts/preflight-security-payment-migrations.sql, scripts/verify-security-payment-migrations.sql and docs/production-security-payment-migration-package.md for owner review.
 - [ ] Production migration/deployment remains NOT approved and NOT applied.
+
+
+## Lovable product parity — 13 Dec 2026
+- [x] Inventory Lovable's newer booking validation, payment-success guard, booking consent/indemnity, rating/referral, Reels and AI endpoint cleanup changes against the current repair branch and live Tartspace schema.
+- [x] Record selective port decisions and incompatibilities in `docs/lovable-product-parity-2026-12-13.md`.
+- [ ] Port booking validation and one-hour interval calculation through the existing `create_booking_hold` RPC; do not copy Lovable's legacy direct booking insert.
+- [ ] Implement booking-bound append-only consent evidence and consent-before-payment gating after legal policy text/version approval.
+- [ ] Implement the 30-minute artist response/decline/timeout/full-refund lifecycle with atomic acceptance-vs-timeout handling.
+- [ ] Integrate approved Reels into discovery using the existing active-artist and approved-reel RLS contract; remove mock fallback only after role-matrix tests.
+- [ ] Reconcile rating aggregation and referral schema; keep referral discount disabled until atomic server-side redemption is ready.
+- [ ] Complete exact-branch/native/deployed caller scan before removing AI Edge Functions.
