@@ -225,7 +225,7 @@ grant execute on function public.expire_unanswered_bookings(integer) to service_
 create or replace function public.claim_booking_refund()
 returns table(
   refund_request_id uuid, payment_id uuid, provider_payment_id text,
-  amount_minor bigint, currency text, idempotency_key text, provider_refund_id text, status text
+  amount_minor bigint, currency text, idempotency_key text, provider_refund_id text, status text, attempts integer
 )
 language plpgsql
 security definer
@@ -235,6 +235,10 @@ begin
   if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
+  update public.booking_refund_requests
+  set status = 'manual_review', last_error = coalesce(last_error, 'Retry limit exceeded'),
+      lease_expires_at = null, updated_at = now()
+  where status = 'processing' and attempts >= 12 and lease_expires_at <= now();
   return query
   with candidate as (
     select r.id from public.booking_refund_requests r
@@ -251,12 +255,8 @@ begin
     returning r.*
   )
   select c.id, c.payment_id, c.provider_payment_id, c.amount_minor, c.currency,
-         c.idempotency_key, c.provider_refund_id, c.status
+         c.idempotency_key, c.provider_refund_id, c.status, c.attempts
   from claimed c;
-  update public.booking_refund_requests
-  set status = 'manual_review', last_error = coalesce(last_error, 'Retry limit exceeded'),
-      lease_expires_at = null, updated_at = now()
-  where status = 'processing' and attempts >= 12 and lease_expires_at <= now();
 end;
 $$;
 revoke all on function public.claim_booking_refund() from public, anon, authenticated;
