@@ -4,9 +4,11 @@
 - [x] Additive 30-minute artist-response deadline, acceptance enforcement, artist decline and timeout transitions prepared in migration.
 - [x] Add private refund outbox with one refund per captured cover-charge payment and service-role-only queue RPCs.
 - [x] Add Razorpay idempotent full-refund worker and provider-status reconciliation Edge Function.
-- [x] Add Artist Dashboard decline action and response-deadline display.
+- [x] Add Artist Dashboard Accept/Decline controls, response-deadline display and accurate timeout messaging.
+- [x] Update booking reminders to use canonical `starts_at` timestamps rather than legacy columns.
 - [x] Add isolated PostgreSQL fixture, lifecycle regression assertions and CI workflow.
-- [ ] Run ephemeral PostgreSQL lifecycle workflow and repair any failures.
+- [x] Run ephemeral PostgreSQL lifecycle workflow successfully (run 18).
+- [x] Pass CI after dashboard/reminder fixes: lint, app/tooling type-check, production build, Edge Function type-check and unit tests.
 - [ ] Configure protected one-minute scheduler for the refund worker after owner approval; no secret may be embedded in SQL.
 - [ ] Add incoming artist push notification and optional foreground alert.
 - [ ] Finalize booking-specific consent evidence only after owner/legal-approved indemnity wording and policy version.
