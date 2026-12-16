@@ -272,3 +272,13 @@ Owner approval is required before applying the missing production migrations or 
 
 - [x] Added isolated PostgreSQL tests for artist approval and active-artist portfolio moderation; run 49739107205 passed distinct-photo approval, rejection reasons, verified timestamp, unavailable-by-default, admin-only moderation and audit records.
 - [x] Full ArtSpace CI passed on the same code head (run 49739106981); OG allocation (49739107024), content-report grants (49739107119) and booking lifecycle (49739107013) also passed.
+
+
+### Latest verification — 16 Dec 2026
+- [x] Remove the Admin Panel's broken "View preserved chat evidence" control and false 24-hour report SLA; live Tartspace has no `admin_get_message_report_evidence` RPC or message-evidence table. Admin UI now states the limitation accurately.
+- [x] Verify live `content_reports` RLS: reporters can read their own reports; authorised admins can read/update the queue; INSERT policy requires caller ownership and pending state. The separate column-grant workflow also passed (run 49739504743).
+- [x] Re-run ArtSpace CI after the Admin Panel safety-copy change (run 49739505118); isolated artist approval/portfolio moderation tests passed (49739505098), OG allocation tests passed (49739505092), and booking lifecycle tests passed (49739505151).
+- [x] Disable Android app data backup in `AndroidManifest.xml` to avoid backing up local app data by default.
+- [ ] Native Android debug/iOS simulator build after the manifest change: workflow run 49739505105 is queued; do not claim it passed until completed.
+- [ ] Native privacy manifest audit remains open: no `PrivacyInfo.xcprivacy` file is present in the repository; verify required-reason API declarations against the exact Capacitor/plugin versions before store submission.
+- [ ] Review actual runtime permission needs and purpose strings before adding any camera, photo, microphone or notification permissions. Current Android manifest declares INTERNET only; do not request permissions the app does not use.
