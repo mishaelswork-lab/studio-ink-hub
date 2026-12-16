@@ -86,13 +86,13 @@ Owner confirmed on 16 December 2026:
 
 - OG rank is determined by **original artist account signup time within each verified Indian state/UT**, not state-selection time.
 - Each state/UT has an independent cap of 150 permanent OG badges; rank 151 onward does not qualify.
-- Ordering uses trusted `auth.users.created_at`, with stable `auth.users.id` tie-breaker.
+- Ordering uses the trusted server-written artist application/profile timestamp `artists.created_at`, with stable `artists.id` tie-breaker. An older customer account creation date must not count as an earlier artist signup.
 - Deleting, suspending or deactivating an artist never releases or recycles a slot.
 - Existing artists with missing or conflicting state evidence remain unranked pending verification. They must not be unfairly pushed behind newer artists because they verified later.
 - State claims must not be inferred from IP, GPS, studio location, language, surname or unverified free text. State corrections need an audited admin process and safe re-ranking.
 - Each state/UT receives its own friendly, non-political visual emblem based on a recognisable landmark, craft, architecture or nature motif. No political leaders, parties, slogans or political symbols. Emblems are creative proposals pending cultural review and original/licensed artwork.
 
-**Important implementation finding:** the current branch migration `20261205170000_artist_state_og_allocation_and_resubmit.sql` allocates ranks when state is first supplied. That is incompatible with the confirmed historical-signup rule and must not be applied as-is. Replace it with a verified historical state-evidence inventory, deterministic per-state backfill, and a safe allocator for new signups. Late verification of a legacy artist must trigger controlled re-ranking by original signup time, not simply take the next counter slot.
+**Important implementation finding:** the current branch migration `20261205170000_artist_state_og_allocation_and_resubmit.sql` allocates ranks when state is first supplied. That is incompatible with the confirmed historical-signup rule and must not be applied as-is. Replace it with a verified historical state-evidence inventory, deterministic per-state backfill ordered by `artists.created_at, artists.id`, and a safe allocator for new signups. The database must serialise per-state allocation before assigning the authoritative signup timestamp so concurrent requests cannot receive ranks in an order that contradicts their timestamps. Late verification of a legacy artist must trigger controlled re-ranking by original signup time, not simply take the next counter slot.
 
 See [state OG badge art direction](state-og-badge-art-direction.md) for the full 36-state/UT motif proposal and required backfill safeguards.
 
