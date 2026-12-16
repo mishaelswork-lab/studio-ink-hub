@@ -254,3 +254,12 @@ Target verified: Supabase project `ufvabnxcpxhusbdgunmb` (Tartspace). No live ch
 - [x] **Base artist approval RPC exists live.** `admin_review_artist(uuid,text,text)` is present, but this alone is insufficient without review-media access and the required portfolio moderation/state schema.
 
 Owner approval is required before applying the missing production migrations or deploying the missing Edge Functions. Prepare and test them in isolation first; do not bypass the missing server-side controls with frontend-only workarounds.
+
+
+### Analytics metric definition — live schema review
+- [ ] Count one unique booking when `bookings.status = 'confirmed'` and `cover_charge_paid = true`; the database's `artist_confirm_booking` RPC currently transitions a paid pending booking to `confirmed`.
+- [ ] **Do not group by `bookings.created_at`**: it records booking creation, not artist acceptance. Live `bookings` has no `accepted_at`/response timestamp, and the current confirmation RPC does not write one.
+- [ ] Add an additive, server-written acceptance timestamp (or append-only booking event) in the same transaction as the confirmed transition; use the event timestamp for calendar-month aggregation and booking ID for deduplication.
+- [ ] Exclude cancelled/expired/unpaid bookings; define refund treatment explicitly (report gross accepted bookings and refunded accepted bookings separately rather than silently rewriting history).
+- [ ] Keep the dashboard aggregate-only and admin-restricted; do not send customer or artist identifiers to third-party analytics.
+- [ ] Implementation is blocked on the already-recorded booking/payment backend reconciliation and explicit production-change approval.
