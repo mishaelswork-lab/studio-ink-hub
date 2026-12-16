@@ -282,3 +282,12 @@ Owner approval is required before applying the missing production migrations or 
 - [ ] Native Android debug/iOS simulator build after the manifest change: workflow run 49739505105 is queued; do not claim it passed until completed.
 - [ ] Native privacy manifest audit remains open: no `PrivacyInfo.xcprivacy` file is present in the repository; verify required-reason API declarations against the exact Capacitor/plugin versions before store submission.
 - [ ] Review actual runtime permission needs and purpose strings before adding any camera, photo, microphone or notification permissions. Current Android manifest declares INTERNET only; do not request permissions the app does not use.
+
+
+### Artist onboarding / OG rollout package — prepared, not deployed
+- [x] Prepared a production-readiness review package at `docs/artist-onboarding-og-production-readiness-2026-12-16.md`.
+- [x] Re-verified live schema mismatch: artist state/rank columns, OG counter, state/resubmit RPCs and portfolio moderation schema/RPC are absent; both required artist admin Edge Functions are undeployed.
+- [x] Confirmed base `artists` columns used by Add Artist exist, but `state` must be added before that function can work.
+- [ ] Migration-history reconciliation is mandatory: live history is behind multiple repository migrations, including unrelated booking, payment/refund, account-evidence and security changes. Do not use production `db push` until the entire pending sequence is rehearsed and reviewed.
+- [ ] Owner decision required: does OG mean first 150 historical artist signups by state, or first 150 artists who select/verify a state after rollout? Existing artists with no state currently receive rank at first state selection, not historical signup order.
+- [ ] Native Android/iOS build run 49739505105 remains queued; no build result to report yet.
