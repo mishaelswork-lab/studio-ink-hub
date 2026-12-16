@@ -269,3 +269,6 @@ Owner approval is required before applying the missing production migrations or 
 - [ ] The live `admin_review_artist` RPC checks only `count(*)` of portfolio rows before approval. It does not enforce two distinct image URLs/types. The branch migration `20261205174000_require_distinct_artist_approval_photos.sql` tightens this, but it is not in live migration history. Keep approval blocked from launch until this migration is reviewed, tested and explicitly approved for production.
 
 - [x] Added isolated OG migration fixture and CI workflow; initial run exposed missing synthetic auth users in the fixture, corrected, and the rerun passed. The test is rollback-only and does not touch Tartspace production.
+
+- [x] Added isolated PostgreSQL tests for artist approval and active-artist portfolio moderation; run 49739107205 passed distinct-photo approval, rejection reasons, verified timestamp, unavailable-by-default, admin-only moderation and audit records.
+- [x] Full ArtSpace CI passed on the same code head (run 49739106981); OG allocation (49739107024), content-report grants (49739107119) and booking lifecycle (49739107013) also passed.
