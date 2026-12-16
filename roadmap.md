@@ -21,7 +21,7 @@
 - [ ] Verify admin design publishing controls end-to-end in browser — blocked: temporary test-account creation declined; database admin/artist permission checks passed, but no admin browser session was available
 - [x] Fix only the five selected security findings — scoped settings/certifications/reviews reads and caller-bound validated telemetry applied; quick scan no longer detects all five; management tool confirmed resolved; three unselected findings left unchanged
 - [x] Repair remaining build errors and verify the preview — build OK; desktop and 648px home checked without page errors
-- [x] Assign permanent OG badges to the first 150 new artist profiles per Indian state — atomic restricted counter/trigger applied; rollback-only tests verified ranks 1/150/151, independent states, immutability and deletion not releasing slots; UI helper tests passed
+- [x] Prepare permanent OG allocation for the first 150 artist profiles per Indian state on the repair branch — atomic restricted counter/trigger and UI helper tests committed; isolated PostgreSQL boundary/state/immutability/deletion tests now pass. [ ] Apply the migration to live Tartspace only after explicit owner approval; live schema currently lacks state/rank/counter.
 - [x] Replace the hero tagline with “Where art of tattoos gets a start” in defaults and saved settings — saved setting corrected and browser-verified
 - [x] Remove exposed demo admin credentials and grant admin access after the support account exists — no demo credentials in admin login; support account email verified
 - [x] Verify the owner's newly registered/verified support account, grant admin through existing user_roles management, preserve audit records and verify permissions — exactly one admin role; one protected role-change audit; all four existing moderation audit records preserved; signed-in verify-admin, dashboard and audit reads passed; counter access denied
@@ -201,7 +201,7 @@ These are launch gates, not claims of completion. Keep each item open until its 
 
 ### Artist supply and trust
 - [ ] **Artist onboarding:** verify the complete artist journey, including application, admin approval, identity/credential verification, portfolio submission and moderation; recruit and approve the first 30–50 artists in the selected launch city before customer acquisition.
-- [ ] **OG badges:** verify that the first 150 artist signups in each Indian state receive permanent OG status through an atomic, database-enforced allocation. Confirm concurrency safety, state isolation, immutability and that deletion never releases a slot. Existing branch work is marked implemented; production/release verification remains open.
+- [ ] **OG badges:** verify that the first 150 artist signups in each Indian state receive permanent OG status through an atomic, database-enforced allocation. Confirm concurrency safety, state isolation, immutability and that deletion never releases a slot. Branch implementation and isolated PostgreSQL tests pass; live Tartspace schema does not yet contain the OG columns, counter or allocator.
 
 ### Customer experience and safety
 - [ ] **Data Saver:** provide a control in Profile/Settings that reduces autoplay and heavy media/assets; verify the setting persists and is respected across discovery, reels and other media surfaces.
