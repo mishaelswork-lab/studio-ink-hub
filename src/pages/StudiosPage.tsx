@@ -1,13 +1,18 @@
-import { Link } from "react-router-dom";
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { MapPin, Star, Users, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { usePublicArtists, artistStudios } from "@/hooks/usePublicArtists";
 import { Navbar } from "@/components/layout/Navbar";
 import { supabase } from "@/integrations/supabase/client";
 import { ArtistOgBadge } from "@/components/artist/ArtistOgBadge";
+import { artistSortOptions, readArtistSort, sortArtists } from "@/lib/artistSort";
 
 const StudiosPage = () => {
   const { data: artists = [] } = usePublicArtists();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sort = readArtistSort(searchParams.get("sort"));
+  const sortedArtists = useMemo(() => sortArtists(artists, sort), [artists, sort]);
   const studios = artistStudios(artists);
   const { data: featured = [] } = useQuery({
     queryKey: ["featured_artists_studios", artists.map(a => a.id)],
@@ -60,9 +65,28 @@ const StudiosPage = () => {
           </section>
         )}
 
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-6">
+          <label htmlFor="artist-sort" className="text-sm font-medium text-gold">Sort by</label>
+          <select
+            id="artist-sort"
+            value={sort}
+            aria-describedby="artist-sort-description"
+            onChange={event => setSearchParams(previous => {
+              const next = new URLSearchParams(previous);
+              if (event.target.value === "recommended") next.delete("sort");
+              else next.set("sort", event.target.value);
+              return next;
+            }, { replace: true })}
+            className="h-10 rounded-md border border-gold/30 bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            {artistSortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <p id="artist-sort-description" className="text-xs text-muted-foreground">Artists within each studio</p>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {studios.map((studio) => {
-            const studioArtists = artists.filter(a => a.studioId === studio.id);
+            const studioArtists = sortedArtists.filter(a => a.studioId === studio.id);
             return (
               <div key={studio.id} className="bg-card rounded-lg overflow-hidden border border-border hover:border-gold/30 transition-all duration-300 group">
                 <div className="aspect-video overflow-hidden">

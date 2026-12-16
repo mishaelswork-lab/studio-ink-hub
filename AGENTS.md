@@ -1,4 +1,5 @@
 # Architecture rules
+- Artist browse sorting is client-side within existing studio groups, uses URL state and preserves fetched order for ties; never change the public query to supply sorting.
 - Tattoo Match has no route or generation function; preserve independent image moderation and discovery stencil utilities so removing generation does not remove safety or discovery.
 - Artist ratings are derived only from completed-booking reviews by database triggers, and referral discounts are fixed server-side from pricing settings, so neither can be self-set from the browser.
 - Public artist listings use the shared approved-and-published query without mock fallbacks; database approval rules remain the security boundary.
