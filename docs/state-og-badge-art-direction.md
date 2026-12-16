@@ -4,7 +4,7 @@
 
 ## Product rules
 
-- A qualifying artist must be in the earliest 150 genuine artist signups for their verified state/UT, ordered by the trusted original `auth.users.created_at` timestamp (with a stable user UUID tie-breaker).
+- A qualifying artist must be in the earliest 150 genuine artist signups for their verified state/UT, ordered by the trusted server-written artist-profile creation timestamp `artists.created_at` (with a stable artist UUID tie-breaker). This represents when the artist application/profile was created; a customer's older account creation date must not make them an earlier artist signup.
 - The badge is permanent once awarded. Deleting, suspending or deactivating an account must never free or recycle a slot.
 - State assignment must be supported by trustworthy historical evidence and verified through a documented process. Never infer a state from IP address, current GPS, studio address, language, surname or an unverified free-text field.
 - Existing accounts with missing/unverifiable state evidence must remain **unranked / pending verification** until resolved. They must not be pushed to the end of the queue merely because they verify late.
@@ -62,11 +62,11 @@ These are creative starting points, not final approved symbols. Prefer a recogni
 The existing branch migration `20261205170000_artist_state_og_allocation_and_resubmit.sql` allocates a counter when a state is first supplied. That is **not** the approved historical-signup rule and must not be applied as-is.
 
 Before replacing it, perform a read-only data inventory on the exact Tartspace project:
-1. Confirm the canonical artist account join (`artists.user_id` to `auth.users.id`) and inspect the trusted original `auth.users.created_at` timestamps.
+1. Confirm the canonical artist account join (`artists.user_id` to `auth.users.id`) and use trusted server-written `artists.created_at` as the artist signup event time. Inspect auth timestamps only as corroboration; do not substitute an older customer-account creation time for the artist signup time.
 2. Identify whether any existing, timestamped and trustworthy artist state evidence exists in `artists`, `profiles`, onboarding/application records or audited admin records. Do not assume a field exists.
 3. Measure coverage, duplicate/conflicting state claims, invalid state values and missing timestamps without exporting personal data.
 4. Establish a documented verification path for artists whose state cannot be proven from existing records.
-5. Stage a deterministic backfill ordered by `auth.users.created_at, auth.users.id`, separately per verified state/UT. Assign ranks 1–150 only; rank 151 onward remains non-OG. Preserve an auditable source/evidence reference for each state assignment without storing unnecessary identity documents.
+5. Stage a deterministic backfill ordered by `artists.created_at, artists.id`, separately per verified state/UT. Assign ranks 1–150 only; rank 151 onward remains non-OG. Preserve an auditable source/evidence reference for each state assignment without storing unnecessary identity documents.
 6. Test tie-breaking, concurrency for new signups, corrections, deletion/non-reuse, and a legacy artist whose state is verified after the initial backfill. A late verification must trigger a controlled recomputation of that state's historic order, not simply allocate the next counter.
 7. Do not deploy or migrate production until the backfill report, correction policy, migration replay and rollback strategy have been reviewed and separately approved.
 
