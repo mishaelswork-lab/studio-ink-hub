@@ -241,3 +241,16 @@ These are launch gates, not claims of completion. Keep each item open until its 
 - [x] Blocking UI copy corrected: it no longer promises that blocking hides all content; it accurately states that messaging is disabled for the conversation.
 - [ ] Blocking still needs discovery/feed suppression and a verified server-side enforcement design. The current block hook records a user block, but public design/reel discovery queries do not yet filter blocked artists. Do not treat the full block requirement as complete.
 - [ ] Data Saver still lacks a proven lightweight design-image transformation path. Existing original image URLs must not be rewritten blindly because images may be externally hosted and Supabase image transformations may not be enabled for every source.
+
+
+## Live Tartspace verification — 16 Dec 2026 (read-only)
+
+Target verified: Supabase project `ufvabnxcpxhusbdgunmb` (Tartspace). No live changes were made.
+
+- [ ] **OG badges are not live yet.** Live `public.artists` has neither `state` nor `og_state_rank`; live migration history ends at `20261205120719`, before the branch OG migration `20261205170000_artist_state_og_allocation_and_resubmit.sql`. The database allocator, state setter and counter table are absent. Do not describe OG allocation as deployed.
+- [ ] **Artist onboarding is blocked by missing production functions.** Live Edge Functions currently include only `create-razorpay-order` and `verify-razorpay-payment`. The branch UI calls `admin-add-artist` and `admin-artist-review-media`, neither of which is deployed. The Admin Panel explicitly cannot load artist review media without the latter, so it cannot complete its intended review journey.
+- [ ] **Portfolio moderation is not live.** Live `portfolio_items` lacks `moderation_status`; public function `admin_review_portfolio_item` is absent; the corresponding branch migration `20261205200000_admin_portfolio_item_moderation.sql` is unapplied. The active-artist portfolio moderation UI therefore cannot complete against production.
+- [ ] **Artist state selection is not live.** The profile editor calls `artist_set_state` for artists whose state is unset, but that RPC is absent in the live database. The branch migration that provides it is not applied.
+- [x] **Base artist approval RPC exists live.** `admin_review_artist(uuid,text,text)` is present, but this alone is insufficient without review-media access and the required portfolio moderation/state schema.
+
+Owner approval is required before applying the missing production migrations or deploying the missing Edge Functions. Prepare and test them in isolation first; do not bypass the missing server-side controls with frontend-only workarounds.
