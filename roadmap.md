@@ -233,3 +233,11 @@ These are launch gates, not claims of completion. Keep each item open until its 
 - [ ] Define a server-authoritative monthly metric from the canonical paid-booking acceptance transition. Do not infer it from client analytics or frontend state; first reconcile the live booking/payment schema and the accepted/refunded state transitions.
 - [ ] Add deduplication, timezone/month-boundary rules, privacy-conscious aggregation and an admin-only dashboard after schema reconciliation and tests.
 
+
+
+### Verification update — 16 Dec 2026
+- [x] Data Saver: saved-reel video elements now use `preload="none"` when enabled; Profile copy no longer claims design images are already lightweight.
+- [x] CI on commit `c8bea7e`: ArtSpace CI, booking lifecycle tests and content-report column-grant tests all passed (runs 49738170320, 49738170255 and 49738170271).
+- [x] Blocking UI copy corrected: it no longer promises that blocking hides all content; it accurately states that messaging is disabled for the conversation.
+- [ ] Blocking still needs discovery/feed suppression and a verified server-side enforcement design. The current block hook records a user block, but public design/reel discovery queries do not yet filter blocked artists. Do not treat the full block requirement as complete.
+- [ ] Data Saver still lacks a proven lightweight design-image transformation path. Existing original image URLs must not be rewritten blindly because images may be externally hosted and Supabase image transformations may not be enabled for every source.
