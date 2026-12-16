@@ -214,3 +214,22 @@ These are launch gates, not claims of completion. Keep each item open until its 
 - [ ] **Native release requirements:** complete Android and iOS privacy disclosures, permission rationale/runtime handling, account deletion and evidence-retention flow, signing/provisioning, store metadata and Play Store/App Store policy compliance; verify on physical devices before submission.
 - [ ] **Analytics:** implement and validate a privacy-conscious, server-authoritative north-star metric: **paid bookings accepted by artists each month**. Define the event/state transition precisely, deduplicate retries, exclude unpaid/cancelled/refunded bookings as appropriate, and expose a trustworthy monthly dashboard for operations.
 
+
+
+## Prioritised launch work — 16 Dec 2026
+
+### P1 — Blocking and reporting
+- [x] Fix Discover design-report submission to omit the client-supplied `status` field; the content-report hardening migration grants INSERT only on reporter/content/reason/details columns, so the old payload was rejected by least-privilege grants.
+- [ ] Verify the isolated content-report grants workflow after the fix (run 49737845113); then run full app CI and browser role tests.
+- [ ] Verify blocking across discovery, conversations, messages and booking entry points; verify reports reach only authorised moderators.
+- [ ] Preserve reported-message evidence only after the live evidence-retention migration and authorised-read workflow are deployed and verified.
+
+### P1 — Data Saver
+- [x] Confirm Profile exposes a persisted Data Saver toggle and ReelCard disables automatic playback and uses `preload="none"` while enabled.
+- [ ] Complete coverage for heavy design/portfolio media. Current Profile copy says designs load in lightweight sizes, but the inspected Discover design cards still request the original `image_url`; do not claim this part is complete until a safe thumbnail/transformation path is established.
+- [ ] Add tests for persistence, autoplay suppression, and media-source selection; verify on mobile layouts.
+
+### P1 — Analytics
+- [ ] Define a server-authoritative monthly metric from the canonical paid-booking acceptance transition. Do not infer it from client analytics or frontend state; first reconcile the live booking/payment schema and the accepted/refunded state transitions.
+- [ ] Add deduplication, timezone/month-boundary rules, privacy-conscious aggregation and an admin-only dashboard after schema reconciliation and tests.
+
