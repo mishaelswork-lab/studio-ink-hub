@@ -263,3 +263,7 @@ Owner approval is required before applying the missing production migrations or 
 - [ ] Exclude cancelled/expired/unpaid bookings; define refund treatment explicitly (report gross accepted bookings and refunded accepted bookings separately rather than silently rewriting history).
 - [ ] Keep the dashboard aggregate-only and admin-restricted; do not send customer or artist identifiers to third-party analytics.
 - [ ] Implementation is blocked on the already-recorded booking/payment backend reconciliation and explicit production-change approval.
+
+
+### Additional live artist-approval control gap
+- [ ] The live `admin_review_artist` RPC checks only `count(*)` of portfolio rows before approval. It does not enforce two distinct image URLs/types. The branch migration `20261205174000_require_distinct_artist_approval_photos.sql` tightens this, but it is not in live migration history. Keep approval blocked from launch until this migration is reviewed, tested and explicitly approved for production.
