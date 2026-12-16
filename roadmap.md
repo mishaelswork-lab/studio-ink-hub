@@ -247,7 +247,7 @@ These are launch gates, not claims of completion. Keep each item open until its 
 
 Target verified: Supabase project `ufvabnxcpxhusbdgunmb` (Tartspace). No live changes were made.
 
-- [ ] **OG badges are not live yet.** Live `public.artists` has neither `state` nor `og_state_rank`; live migration history ends at `20261205120719`, before the branch OG migration `20261205170000_artist_state_og_allocation_and_resubmit.sql`. The database allocator, state setter and counter table are absent. Do not describe OG allocation as deployed.
+- [x] **OG allocation migration passed isolated PostgreSQL 17 tests** (run 49738844174): rank 1/150/151 boundary, independent state counters, tamper resistance, state immutability and deletion not releasing slots. **OG badges are still not live yet.** Live `public.artists` has neither `state` nor `og_state_rank`; live migration history ends at `20261205120719`, before the branch OG migration `20261205170000_artist_state_og_allocation_and_resubmit.sql`. The database allocator, state setter and counter table are absent. Do not describe OG allocation as deployed.
 - [ ] **Artist onboarding is blocked by missing production functions.** Live Edge Functions currently include only `create-razorpay-order` and `verify-razorpay-payment`. The branch UI calls `admin-add-artist` and `admin-artist-review-media`, neither of which is deployed. The Admin Panel explicitly cannot load artist review media without the latter, so it cannot complete its intended review journey.
 - [ ] **Portfolio moderation is not live.** Live `portfolio_items` lacks `moderation_status`; public function `admin_review_portfolio_item` is absent; the corresponding branch migration `20261205200000_admin_portfolio_item_moderation.sql` is unapplied. The active-artist portfolio moderation UI therefore cannot complete against production.
 - [ ] **Artist state selection is not live.** The profile editor calls `artist_set_state` for artists whose state is unset, but that RPC is absent in the live database. The branch migration that provides it is not applied.
@@ -267,3 +267,5 @@ Owner approval is required before applying the missing production migrations or 
 
 ### Additional live artist-approval control gap
 - [ ] The live `admin_review_artist` RPC checks only `count(*)` of portfolio rows before approval. It does not enforce two distinct image URLs/types. The branch migration `20261205174000_require_distinct_artist_approval_photos.sql` tightens this, but it is not in live migration history. Keep approval blocked from launch until this migration is reviewed, tested and explicitly approved for production.
+
+- [x] Added isolated OG migration fixture and CI workflow; initial run exposed missing synthetic auth users in the fixture, corrected, and the rerun passed. The test is rollback-only and does not touch Tartspace production.
