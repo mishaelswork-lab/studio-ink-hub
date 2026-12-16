@@ -6,6 +6,7 @@ on:
     branches:
       - native-release-foundation-2026-12-06
       - audit/native-release-readiness-2026-12-10
+      - repair/pr7-premerge-hardening-2026-12-13
     paths:
       - package.json
       - bun.lock
