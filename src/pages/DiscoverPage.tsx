@@ -353,7 +353,6 @@ const DesignsFeed = () => {
       content_id: reportDialog.id,
       reason: reportReason,
       details: reportNote.trim() || null,
-      status: "pending",
     });
     if (error) {
       if (error.code === "23505") toast.error("You already reported this design");
