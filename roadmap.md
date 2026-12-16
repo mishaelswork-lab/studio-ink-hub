@@ -220,7 +220,7 @@ These are launch gates, not claims of completion. Keep each item open until its 
 
 ### P1 — Blocking and reporting
 - [x] Fix Discover design-report submission to omit the client-supplied `status` field; the content-report hardening migration grants INSERT only on reporter/content/reason/details columns, so the old payload was rejected by least-privilege grants.
-- [ ] Verify the isolated content-report grants workflow after the fix (run 49737845113); then run full app CI and browser role tests.
+- [x] Isolated content-report grants workflow passed after the fix (run 49737845113); this validates database column grants, not the frontend report journey. [ ] Run full app CI and browser role tests.
 - [ ] Verify blocking across discovery, conversations, messages and booking entry points; verify reports reach only authorised moderators.
 - [ ] Preserve reported-message evidence only after the live evidence-retention migration and authorised-read workflow are deployed and verified.
 
