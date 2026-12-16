@@ -193,3 +193,24 @@ Detailed findings: `docs/live-security-and-reminder-idempotency-audit-2026-12-13
 - [x] CI run 49131577141 passed: changed-file lint, app/tooling TypeScript, production build, Deno helper tests, Edge Function type-check and app unit tests.
 - [ ] Razorpay sandbox fault-injection tests and provider race/delayed-lookup tests.
 - [ ] Deploy Edge Function and matching client together after explicit owner approval; no production deployment performed.
+
+
+## Explicit launch checklist — owner requirements (16 Dec 2026)
+
+These are launch gates, not claims of completion. Keep each item open until its acceptance criteria are verified against the release candidate and the live Tartspace project.
+
+### Artist supply and trust
+- [ ] **Artist onboarding:** verify the complete artist journey, including application, admin approval, identity/credential verification, portfolio submission and moderation; recruit and approve the first 30–50 artists in the selected launch city before customer acquisition.
+- [ ] **OG badges:** verify that the first 150 artist signups in each Indian state receive permanent OG status through an atomic, database-enforced allocation. Confirm concurrency safety, state isolation, immutability and that deletion never releases a slot. Existing branch work is marked implemented; production/release verification remains open.
+
+### Customer experience and safety
+- [ ] **Data Saver:** provide a control in Profile/Settings that reduces autoplay and heavy media/assets; verify the setting persists and is respected across discovery, reels and other media surfaces.
+- [ ] **Blocking and reporting:** verify customer safety end-to-end, including block enforcement across discovery/chat/booking, report submission, authorised moderation access, moderator-only fields/actions, and evidence retention with appropriate access controls and auditability. Do not claim evidence is retained until the required live schema and workflow are deployed and tested.
+
+### Legal, payments and operations
+- [ ] **Legal and payment operations:** obtain qualified review and verify applicable marketplace/payment compliance; document and test artist settlement/reconciliation, refunds, chargebacks/disputes, cancellation handling, grievance intake/escalation and required customer/artist disclosures. Do not enable live platform-collected procedure payments or make financial changes without explicit owner approval.
+
+### Native release and measurement
+- [ ] **Native release requirements:** complete Android and iOS privacy disclosures, permission rationale/runtime handling, account deletion and evidence-retention flow, signing/provisioning, store metadata and Play Store/App Store policy compliance; verify on physical devices before submission.
+- [ ] **Analytics:** implement and validate a privacy-conscious, server-authoritative north-star metric: **paid bookings accepted by artists each month**. Define the event/state transition precisely, deduplicate retries, exclude unpaid/cancelled/refunded bookings as appropriate, and expose a trustworthy monthly dashboard for operations.
+
