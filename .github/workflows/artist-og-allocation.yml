@@ -1,0 +1,42 @@
+name: Artist OG allocation tests
+
+on:
+  push:
+    branches:
+      - repair/pr7-premerge-hardening-2026-12-13
+  pull_request:
+    branches:
+      - repair/pr7-premerge-hardening-2026-12-13
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artist-og:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Prepare isolated artist schema
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/test-artist-og-fixture.sql
+      - name: Apply OG allocation migration
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205170000_artist_state_og_allocation_and_resubmit.sql
+      - name: Verify OG boundaries, state isolation, immutability and non-reuse
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f scripts/verify-artist-og.sql
