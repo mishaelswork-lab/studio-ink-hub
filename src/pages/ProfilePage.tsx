@@ -162,7 +162,7 @@ const ProfilePage = () => {
             <div className="mt-8 bg-card rounded-lg border border-border p-4">
               <p className="text-foreground text-sm font-medium mb-1 flex items-center gap-1.5"><Gauge className="w-4 h-4 text-gold" /> Data saver</p>
               <p className="text-muted-foreground text-xs mb-3">
-                Reduce the amount of data used: reels don't autoplay and only load when you tap play, and designs load in lightweight sizes.
+                Reduce data usage: reels do not autoplay and videos load only when you tap play. Design images may still load at their original quality.
               </p>
               <label className="flex items-center justify-between cursor-pointer select-none">
                 <span className="text-sm text-foreground">{dataSaver ? "Data saver on" : "Data saver off"}</span>
@@ -240,7 +240,7 @@ const ProfilePage = () => {
                 {favReels.length === 0 && <p className="text-muted-foreground text-sm col-span-full">No saved reels yet.</p>}
                 {favReels.map(reel => (
                   <div key={reel.id} className="relative aspect-[9/16] rounded-lg overflow-hidden border border-border group">
-                    <video src={reel.video_url} poster={reel.thumbnail_url} className="w-full h-full object-cover" muted preload="metadata" />
+                    <video src={reel.video_url} poster={reel.thumbnail_url} className="w-full h-full object-cover" muted preload={dataSaver ? "none" : "metadata"} />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                     <button onClick={() => removeFavorite("reel", reel.id)} className="absolute top-2 right-2 bg-black/50 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Trash2 className="w-3.5 h-3.5 text-white" />
