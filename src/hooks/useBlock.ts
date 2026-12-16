@@ -49,7 +49,7 @@ export const useBlock = (targetUserId?: string | null) => {
       const { error } = await supabase.from("user_blocks")
         .insert({ blocker_id: user.id, blocked_id: targetUserId });
       if (error) toast.error("Could not block");
-      else { setIsBlocked(true); toast.success("Blocked. You will no longer see their content or receive messages."); }
+      else { setIsBlocked(true); toast.success("Blocked. Messaging is disabled for this conversation."); }
     }
     setLoading(false);
   }, [user, targetUserId, isBlocked]);
