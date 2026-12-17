@@ -1,83 +1,38 @@
-# Additional approved product requirements — implementation plan
+# Tartspace reconciliation implementation plan
 
-## Status and approval boundary
-The previous build repair, permanent state-based OG allocator, saved tagline correction and secure support-account admin grant are complete. The signed-in support account passed server admin verification and can view the dashboard and existing audit records. OG allocation passed rollback-only database boundary/tamper tests. 109 automated tests passed; four credential-gated payment tests were skipped. No app was published, function deployed or live financial transaction performed.
+## Audited baseline and boundary
+Read-only audit: main `2650c2f`; no SQL, backend calls, source edits, deployment or publication. `.env` names `ccfbfcbgljivdkqsayes`; Tartspace `ufvabnxcpxhusbdgunmb` is **unverified**. Leave it untouched.
 
-The additional requirements are recorded in the roadmap only. This plan proposes implementation; approval of product requirements has not yet authorised feature development or deployment. Implement in small stages after plan approval, with separate approval before deployment or live financial operations.
+Confirmed mismatches include `profiles.user_id`, approved/`portfolio_images`, direct booking inserts, ₹500/₹199 three-month UI, consultations, legacy design/referral tables and public media URLs. Migration `20261127152000` references `portfolio_items` without its creation migration. OG counters lack a saved migration; schedules hard-code the current backend. None of this proves Tartspace's live state.
 
-## Reuse existing functionality
-- Reuse Profile Settings, artist certification records, booking notifications and push subscriptions; do not create competing settings or messaging systems.
-- Keep customer login and artist login logic, guarded OTP/password checks, role management and artist approval rules; consolidate presentation only after verifying signup paths.
-- Extend the existing Razorpay order/verification functions, booking cover-charge records and platform settings; do not build a parallel checkout.
-- Reuse artist booking/earnings presentation where valid, but never treat a sum of booking estimates as a spendable balance.
-- Preserve existing OG allocation, two-photo approval, data saver, audit logs and private customer information.
+## Stage 0 — verification gate
+- **Files:** no app edits initially. Build a source-call/target matrix. After approved connection, regenerate `src/integrations/supabase/types.ts`; update managed binding, `index.html`, `scripts/perf-check.mjs` and MCP metadata, never generated files directly.
+- **DB/security:** owner confirms Tartspace in the provider UI; no pasted secrets. Read-only inventory verifies identity, schema/FKs, RLS/triggers, RPCs, functions, buckets, schedules and pricing. Capture exact hold/payment/deletion contracts; use a staging clone.
+- **Dependencies/rollback:** stop on wrong identity, production-only access or missing contracts. Nothing changes.
+- **Tests:** matrix review covers every client call.
 
-## Delivery sequence
+## Technical design: consolidated migration package
+Do not replay current-backend history. After Stage 0, prepare one Tartspace-only additive package: **M1** auth; **M2** artists/OG; **M3** booking/membership/referrals; **M4** chat/designs/storage; **M5** deletion. Use verified names, grants, role RLS, `(select auth.uid())` and indexes. Apply only to staging, then diff again. Never drop ranks, payments or audits for rollback.
 
-### 1. Registration baseline and customer-first login
-- Reproduce customer email registration/confirmation, password and phone OTP login, Google/Apple artist returns, existing-account linking and admin-created artist login.
-- Fix confirmed issues individually. Build one customer-first login screen with an explicit switch to artist login, retaining role checks and customer/admin separation.
-- Keep artist applications pending until approved; never derive admin rights from signup metadata. Do not auto-confirm new customer accounts or remove anti-spam controls.
-- Dependencies: hosted provider/phone configuration and real confirmation delivery. Complete this before persona onboarding.
+## Staged implementation
 
-### 2. Certificates, personas and ₹/sq.in. pricing
-- Add a Certificates page from customer and artist Profile Settings with vetted outbound certification/training links. Reuse existing artist certificate uploads/verification rather than duplicating them.
-- Store optional customer and artist personas privately, with clear consent, editable preferences and deletion support. Use explicit style/location/service preferences for recommendations and communication; avoid inferred sensitive traits or public persona exposure.
-- Add a rate per square inch as the primary artist pricing signal in editing, discovery and booking. Preserve legacy hourly rates until artists supply an explicit new rate; do not invent conversions.
-- Snapshot agreed area, rate and estimate per booking so later rate changes do not alter an existing agreement.
-- Dependencies: owner-approved training links, persona fields and rate validation bounds; treatment of piercing/fixed-price work and artist migration.
+| Stage | App source changes | DB changes and security/RLS | Dependencies and rollback | Tests |
+|---|---|---|---|---|
+| **1. Signup/profile/customer role** | `LoginPage.tsx`, `AuthContext.tsx`, `ProfilePage.tsx`, `ArtistChatsPage.tsx`, `ConsultationChat.tsx`, `useMembership.ts`, auth tests. Query `profiles.id=user.id`; use `get_my_artist_profile` for private ownership. Handle unconfirmed email/authenticated consent. | **M1:** `handle_new_user` idempotently creates `profiles.id=NEW.id` plus default `customer` for email/phone/OAuth. Browser/metadata cannot grant artist/admin roles or membership; preserve auth guards/admin verification. | Verified providers; source rollback, forward trigger fixes. | Signup/OAuth, trigger retry, role tamper, profile isolation. |
+| **2. Artist listing/approval** | `usePublicArtists.ts`, `ArtistProfile.tsx`, `BookingPage.tsx`, artist editor/dashboard, `AdminPanel.tsx`, `admin-add-artist`, publication tests. Public results require `status='active'`, `available=true` and two distinct approved portfolio items. Admin uses only `admin_review_artist`; no direct status writes/client audits. | **M2:** use verified `status`/`portfolio_items`, not legacy fields. Preserve two-photo approval, resubmission, rejection/audit and hidden default. RPC locks/revalidates admin/state/portfolio; public reads exclude private fields. | Verified RPC; source-only rollback preserves audits. | Status/photo rules, admin RPC, resubmission, audit count. |
+| **3. Hold-first booking/payment** | `BookingPage.tsx`, `bookingFlow.ts`, MCP `create-booking.ts` and duplicated function MCP code; add an idempotency helper if absent. Call `create_booking_hold`, deployed `create-razorpay-order`, then existing `verify-razorpay-payment`; preserve waiver/consent and verified-only success. Retry the same attempt, replace expired holds and remove all direct booking inserts. | **M3:** preferably none; add only proven constraints/indexes, then revoke client booking inserts. Server validates artist/slot, ownership, hold expiry, attempt/order/user, integer amount/currency and capture. Browser sends identifiers, never prices. Never overwrite target payment functions. | Contracts/sandbox keys; source rollback retains holds/payments. | Sandbox retries, expiry/slots, tamper/replay, ₹49/member paise. |
+| **4. Lifetime membership** | `MembershipBanner.tsx`, `useMembership.ts`, `BookingPage.tsx`, dashboard copy/tests. Show ₹399 one-time lifetime, remove renewal/cancel billing copy and refresh benefits only after verified success. | **M3:** if needed, nullable/default-NULL `expires_at`, one active lifetime row per user and server-only writes. Eligibility requires active plus NULL expiry; server computes 10% discount and grants once per captured payment. | NULL verifier support; source rollback preserves purchases. | NULL/expiry, replay, client denial, ₹399/discount. |
+| **5. Conversations/messages** | `StartConsultation.tsx`, `ConsultationChat.tsx`, both chats pages, `DiscoverPage.tsx`, both dashboards, `offlineQueue.ts`, `useMembership.ts`, `notify-new-message`, MCP/OAuth copy. Keep `/consultation/:consultationId` backed by target conversations. | **M4:** reuse `conversations`/`messages`; no parallel schema or unapproved legacy copying. Preserve participant RLS, realtime, recipient-only read receipts and bidirectional blocks. Sender is caller/participant; notification recipient/body derives from stored messages. | Verified columns/realtime; source rollback preserves messages. | RLS/blocks, offline/realtime dedupe, receipts, recipients. |
+| **6. Resumable retention-safe deletion** | Redesign `delete-account/index.ts`; update `DeleteAccountCard.tsx`, Privacy/Terms copy/tests. Never invoke current `prepare_account_deletion` unchanged. | **M5:** add only missing deletion-job state and stable random pseudonyms on retained bookings/payments. Resumable transactions assign/verify pseudonyms, resolve the `customer_id=NULL` policy conflict before detaching identity, and prevent last-admin races. Check every error; make steps idempotent, anonymize personal data and delete auth last. Completed jobs keep no reversible user mapping; clients cannot alter jobs/pseudonyms. | Legal retention/FK inventory; resumable jobs, staging restore test; deletion irreversible. | FKs, last admin, injected failures/resume, pseudonyms, auth last. |
+| **7. Private storage/signed URLs** | `mediaUpload.ts`, `ProfilePage.tsx`, artist editor/dashboard, `ReelCard.tsx`, `usePublicReels.ts`, chat uploads and `s3-presign`. Store object paths; remove `getPublicUrl`; refresh short-lived signed URLs. | **M4:** buckets stay private. Align `portfolio/<artist_id>/...`, `avatars/<user_id>/...`, `reels/<artist_id>/...`, `conversations/<conversation_id>/...` with target policies. Server signing rechecks public media publication; chat media is participant-only. Deny anonymous listing/cross-user writes; validate files/ownership. Disable public S3/CloudFront fallback unless approved. | Buckets/signer; reversible paths, buckets stay private. | Ownership, anonymous denial, signed access/expiry, cleanup. |
+| **8. Designs/reports/referrals** | `DiscoverPage.tsx`, Profile/Favorites, `AdminPanel.tsx`, `DesignVisibilityPanel.tsx`, `refresh-designs`, `CustomerDashboard.tsx`, `BookingPage.tsx`, payment/security tests. Use target `designs` and `content_reports` (`content_type='design'`); preserve feed/layout/guest limits and private imports. | **M4/M3:** no duplicate legacy tables; reuse target visibility/report policies. If referrals are required but absent, optional M3 adds server-generated `referral_codes` and unique `referral_redemptions` tied to booking/payment. Server controls eligibility/discount/consumption; clients only read own codes. | Referral decision; non-destructive source rollback. | Visibility/reports/feed; optional referral abuse/concurrency. |
+| **9. Permanent OG allocation** | Retain `artistOg.ts`, `ArtistOgBadge.tsx`, shared state selector/list; adapt creation/editor/admin paths to verified fields. | **M2:** preserve or add only if absent: restricted per-state counter, atomic locked allocation, immutable rank/state, first-150 badge, no slot reuse and append-only admin-only audit. Clients cannot write ranks/counters/audit; missing data never implies OG. | Backfill approval; preserve ranks, forward fixes only. | 1/150/151, concurrency, tamper, deletion, audit. |
+| **10. Functions/notifications/cutover** | Reconcile guards, StagingCheck and MCP. Required after contract tests: `auth-guard`, `verify-admin`, `admin-add-artist`, target payments, redesigned deletion, `moderate-image`, target `refresh-designs`, `notify-new-message`, `get-vapid-key`, internal `send-push`, booking reminders/review prompts. Disable `re-engagement`; keep `scrape-artists` optional/internal; retire replaced `s3-presign`. | **M4/final:** only required target schedules with target URLs/`CRON_SECRET`; never copy current-backend jobs. Authenticate callers/participants, reject public internal calls, dedupe deliveries and omit sensitive push content. | Verified secrets; independently disable jobs, retain target versions; no production deployment. | Auth, dedupe, suppression, schedules, Vitest/build/browser. |
 
-### 3. Booking completion, two-way ratings and aftercare
-- Establish a verified completion event for completed bookings. Schedule personalised aftercare popups and opted-in push messages from that event, not client-controlled booking flags.
-- Reuse notification delivery and record delivery/dismissal state; deduplicate jobs and suppress notifications for cancelled bookings or deleted accounts. Keep medical details out of lock-screen notifications.
-- Allow each participating customer and artist one rating per completed booking. Enforce direction, participant ownership and visibility on the server; publish only specifically approved customer-to-artist data, never customer reputation by default.
-- Dependencies: who can confirm completion, aftercare templates/timing reviewed by a qualified professional, and the exact rating visibility policy. Artist-to-customer ratings remain private until that policy is agreed.
-
-### 4. Mandatory booking fee and remaining-balance choices
-- Require a backend-verified captured booking fee before confirmation. Preserve artist acceptance as a separate condition if required by the existing booking lifecycle.
-- Permit the remaining balance either directly to the artist or through a verified in-app payment. Record direct payments separately; they must never increase platform-held funds or withdrawable balance.
-- Extend server order creation and gateway reconciliation, preserving ownership, currency/amount checks, signature verification, pending-order linkage and entitlement safeguards.
-- Apply up to 10% discount only when gateway evidence confirms an eligible in-app QR/UPI method and server policy approves it. No screenshot, QR scan or frontend success flag counts as payment verification.
-- Resolve how a method-specific discount works when payment method is unknown at order creation; require provider-supported method restriction or a verified adjustment/refund design before enabling it.
-- Dependencies: eligible methods/customer rules, discount funding/caps, booking-fee discount eligibility, refund/cancellation policy and provider QR/UPI capabilities. No flat 10% promise or client calculation.
-
-### 5. Earnings ledger, withdrawals and payouts
-- Introduce a server-authoritative append-only ledger in integer minor units, tied to verified collections, fees, discounts, refunds, disputes, reserves and payouts.
-- Keep direct artist settlements outside platform-collected available balances. Separate collected, pending, available, reserved and paid-out amounts.
-- Extend the artist earnings dashboard with balances and statement history. Withdrawal requests reserve funds atomically and cannot exceed eligible available balance.
-- Plan bi-weekly processing only after agreeing whether this means every two weeks or twice weekly, the time zone/cutoff, minimums and failed-payment handling.
-- Implement provider sandbox reconciliation first, with payout idempotency, request approval, retries and audit records. Do not store raw bank credentials in browser data or assume ordinary Razorpay Checkout permits marketplace payouts.
-- Dependencies: payout/marketplace product approval, artist KYC, settlement ownership, tax/compliance review, reserve/refund policy and the payout calendar.
-
-## Technical details: proposed additive database changes
-Confirm the current schema immediately before each migration; use the existing database client and migration tool.
-
-| Area | Proposed extension | Access and integrity |
-|---|---|---|
-| Certificates | Optional training-link catalogue only if links must be admin-managed; reuse `artist_certifications` | Safe public training links; certificate ownership/admin verification preserved |
-| Personas | Private persona/preferences and consent version records keyed by user ID | Owner-only reads/edits; minimal audited administrative access; account deletion coverage |
-| Pricing | Nullable per-square-inch artist rate and booking quote snapshot fields | Artist edits own rates; backend validates snapshots; historical hourly fields retained |
-| Completion/ratings | Completion metadata and directed booking-rating records with unique booking/rater key | Participant checks, completed-booking requirement, explicit direction-specific RLS/read projections |
-| Aftercare | Booking aftercare schedule and notification outbox/delivery records | Participants only; idempotent completion scheduling; trusted workers send messages |
-| Payments | Add payment channel/purpose, verified method, settlement classification and immutable server discount snapshot | Service-controlled writes; retain gateway IDs and existing checks; direct payments never classified as held funds |
-| Earnings | Ledger transactions/entries, withdrawal requests, payout batches/items and provider-event deduplication | No client ledger writes; artists see only own safe statement/balances; audited admin processing |
-
-Every new public table requires explicit grants followed by RLS policies in the same migration. Use plain user UUIDs or existing profile references, never new foreign keys to managed auth users. Use triggers for time-dependent validation. Backfill only verified data, leave uncertain historical balances unallocated for reconciliation. Migrations remain additive; disabling features and adding compensating migrations/ledger entries is the rollback path, not deleting history.
-
-## Risks and release gates
-- Payment method/discount mismatch, repeated callbacks, race conditions, fake success responses and refunds after withdrawal can create financial loss; reconciliation and atomic reservation are mandatory.
-- Marketplace settlement/payout support, KYC and compliance are external dependencies, not assumed features of an existing payment account.
-- Ratings and persona recommendations can leak private information; test both direct database access and UI read paths.
-- Aftercare is guidance, not diagnosis; require approved content and conservative escalation wording.
-- Existing registration problems must be reproduced before changing logic; consolidation must not break artist OAuth or erase unsaved profile edits.
-- No production deploy, publish, live charge, refund or payout without separate explicit approval.
-
-## Testing and acceptance requirements
-- Signup/login browser matrix across customer, artist and admin, new/existing accounts, confirmed/unconfirmed email, invalid/expired OTP and OAuth cancellation; desktop/mobile and rate-limit checks.
-- Concrete business-rule tests for new rate bounds, one rating per side, completed-booking eligibility, visibility, required fee, discount cap/eligibility and withdrawal limits; preserve existing OG/publication tests.
-- RLS/tamper tests for persona reads, opposite-role ratings, booking confirmation without captured fee, fabricated payment method/discount and client ledger edits.
-- Gateway sandbox end-to-end payment verification, duplicate/out-of-order callbacks, failed/cancelled payments, refund/dispute reconciliation and direct-payment exclusion.
-- Ledger balancing, concurrency, reservation/double-withdrawal prevention, negative-balance avoidance, payout retries and batch-calendar/time-zone boundaries.
-- Notification scheduling/deduplication, cancellation/account-deletion suppression, opt-out and failed push delivery.
-- Browser checks must confirm completed flows read back through the signed-in UI; missing provider access or skipped tests are reported as blockers, not passes.
-- Review automatic build diagnostics after each stage and run only relevant tests to limit credits. Finish each stage before starting the next.
+## Unresolved owner decisions
+1. Confirm Tartspace and authorize read-only inspection, then staging-only work; production remains untouched.
+2. Preserve referrals with the optional server schema, or hide referral UI when unsupported.
+3. Approve evidence-based historical OG backfill; default is new allocations only.
+4. With counsel, confirm retention period, permitted pseudonymous fields, artist-content treatment and deletion wording.
+5. Approve legacy conversation/media copying; default is no unverified migration.
+6. Separately approve production cutover/deployment/schedules/publication after staging evidence; payments remain sandbox-only.
