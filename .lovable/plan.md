@@ -1,21 +1,21 @@
 # Tartspace reconciliation implementation plan
 
-## Baseline and approval boundary
-Read-only audit of main `2650c2f`; no SQL, backend calls, source edits, deployment or publication. `.env` names `ccfbfcbgljivdkqsayes`; no source names `ufvabnxcpxhusbdgunmb`, so **Tartspace is unverified**. Leave the current backend untouched.
+## Baseline and boundary
+Read-only audit of main `2650c2f`; no SQL, backend calls, source edits, deployment or publication. `.env` names `ccfbfcbgljivdkqsayes`; nothing names `ufvabnxcpxhusbdgunmb`, so **Tartspace is unverified**. Leave the current backend untouched.
 
-Current code uses `profiles.user_id`, approved/`portfolio_images` artists, direct booking inserts, ₹500/₹199 three-month UI, consultations, `daily_designs`/`design_reports`, and public media URLs. Migration `20261127152000` instead expects `status`, `portfolio_items` and `admin_review_artist`; no saved migration creates `portfolio_items`. OG counters appear only in generated types, and schedules hard-code the current backend. These are blockers, not evidence of Tartspace's live schema.
+Current code uses `profiles.user_id`, approved/`portfolio_images` artists, direct booking inserts, ₹500/₹199 three-month UI, consultations, `daily_designs`/`design_reports`, and public media URLs. Migration `20261127152000` expects `status`, `portfolio_items` and `admin_review_artist`, but no saved migration creates `portfolio_items`. OG counters appear only in generated types; schedules hard-code the current backend. These are blockers, not evidence of Tartspace's live schema.
 
 ## Stage 0 — verify target and freeze contracts
-- **Files:** none initially. Produce a source-call/target matrix. After approved connection, regenerate `src/integrations/supabase/types.ts`; update managed binding, `index.html`, `scripts/perf-check.mjs` and MCP metadata, never generated client/config directly.
-- **DB/RLS:** owner confirms Tartspace in the provider UI and supplies secure access without pasted secrets. Read-only inventory verifies identity, columns/FKs, policies/triggers, RPC signatures, functions, buckets, schedules and ₹399 lifetime/₹49 cover/10% member settings. Capture exact hold/payment/deletion contracts; use a disposable target staging clone.
-- **Dependencies/rollback:** stop on wrong identity, production-only access or missing contracts. Nothing changes.
-- **Tests:** reviewed matrix accounts for every client call and gates all later batches.
+- **Files:** none initially. Build a source-call/target matrix. After approved connection, regenerate `src/integrations/supabase/types.ts`; update managed binding, `index.html`, `scripts/perf-check.mjs` and MCP metadata, never generated client/config directly.
+- **DB/RLS:** owner confirms Tartspace in the provider UI and supplies secure access without pasted secrets. Read-only inventory verifies identity, columns/FKs, policies/triggers, RPC signatures, functions, buckets, schedules and ₹399 lifetime/₹49 cover/10% member settings. Capture exact hold/payment/deletion contracts; use a disposable staging clone.
+- **Dependencies/rollback:** stop on wrong identity, production-only access or missing contracts; nothing changes.
+- **Tests:** reviewed matrix accounts for every client call and gates all batches.
 
 ## Technical design: consolidated migration package
 Do not replay current-backend history. After Stage 0, prepare one Tartspace-only additive package: **M1** auth/profile/roles; **M2** artists/OG; **M3** holds/membership/optional referrals; **M4** conversations/designs/storage; **M5** deletion. Use verified names, explicit grants, role-specific RLS, `(select auth.uid())` and indexes. Apply only to verified staging, then diff again. Never drop ranks, payments or audits for rollback.
 
-## Stage 1 — signup, profiles and default customer role
-- **Files:** `LoginPage.tsx`, `AuthContext.tsx`, `ProfilePage.tsx`, `ArtistChatsPage.tsx`, `ConsultationChat.tsx`, `useMembership.ts`, auth tests. Query `profiles.id=user.id`; use `get_my_artist_profile` for private artist ownership. Handle unconfirmed email and record consent through an authenticated/verified path.
+## Stage 1 — signup, profiles and customer role
+- **Files:** `LoginPage.tsx`, `AuthContext.tsx`, `ProfilePage.tsx`, `ArtistChatsPage.tsx`, `ConsultationChat.tsx`, `useMembership.ts`, auth tests. Query `profiles.id=user.id`; use `get_my_artist_profile` for private artist ownership. Handle unconfirmed email; record consent through an authenticated/verified path.
 - **DB/RLS (M1):** `handle_new_user` idempotently creates `profiles.id=NEW.id` and default `customer` for email/phone/OAuth. No metadata/browser artist/admin roles or membership grants; preserve auth guards/admin verification.
 - **Dependencies/rollback:** verified trigger/providers. Revert source atomically; retain valid profiles/roles and fix triggers forward.
 - **Tests:** email states, phone/OAuth/repeat signup, trigger retry, role tamper, profile isolation, artist hydration and unsaved edits.
@@ -24,10 +24,10 @@ Do not replay current-backend history. After Stage 0, prepare one Tartspace-only
 - **Files:** `usePublicArtists.ts`, `ArtistProfile.tsx`, `BookingPage.tsx`, artist editor/dashboard, `AdminPanel.tsx`, `admin-add-artist`, publication/RLS tests. Public results require `status='active'`, `available=true` and two distinct approved portfolio items. Admin calls only `admin_review_artist`; no direct status writes or duplicate client audits.
 - **DB/RLS (M2):** use verified `status`/`portfolio_items`, not legacy fields. Preserve two-photo approval, resubmission, rejection reasons, audit and hidden default. RPC locks/revalidates admin/state/portfolio; public projection excludes private fields.
 - **Dependencies/rollback:** exact RPC/portfolio semantics. Revert callers without deleting approvals/audits.
-- **Tests:** statuses, unavailable artists, insufficient/duplicate photos, non-admin RPC, invalid decisions, resubmission and one audit per review.
+- **Tests:** statuses, availability, insufficient/duplicate photos, non-admin RPC, invalid decisions, resubmission and one audit per review.
 
 ## Stage 3 — hold-first booking and existing Razorpay flow
-- **Files:** `BookingPage.tsx`, `bookingFlow.ts`, MCP `create-booking.ts` and duplicated function MCP code; add an idempotency helper only if absent. Call `create_booking_hold`, deployed `create-razorpay-order`, then existing `verify-razorpay-payment`; preserve waiver/consent and verified-only success. Retry the same attempt, safely replace expired holds and remove every direct booking insert.
+- **Files:** `BookingPage.tsx`, `bookingFlow.ts`, MCP `create-booking.ts` and duplicated function MCP code; add an idempotency helper only if absent. Call `create_booking_hold`, deployed `create-razorpay-order`, then existing `verify-razorpay-payment`; preserve waiver/consent and verified-only success. Retry the same attempt, replace expired holds safely and remove every direct booking insert.
 - **DB/RLS (M3):** preferably none; add only proven constraints/indexes, then revoke client booking inserts. Server validates publication, availability, conflicts, ownership, expiry, attempt/order/user, integer amount/currency and capture. Browser sends identifiers, never prices. Never overwrite target payment functions with legacy versions.
 - **Dependencies/rollback:** exact contracts and sandbox keys. Source rollback disables new checkout; holds/payments remain auditable.
 - **Tests (sandbox only):** reload/double-click, key reuse, expired hold, unavailable slot, cross-user/tampered payment, duplicate verification, ₹49 and 10%-member integer-paise totals.
