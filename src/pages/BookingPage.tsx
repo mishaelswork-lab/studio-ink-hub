@@ -35,7 +35,7 @@ const BookingPage = () => {
   useEffect(() => {
     if (!artistId) { setLoading(false); return; }
     const fetchArtist = async () => {
-      const { data, error } = await supabase.from("artists")
+      const { data, error } = await (supabase as any).from("artists")
         .select("id,name,specialty,studio_name,hourly_rate,available,status")
         .eq("id", artistId).eq("status", "active").eq("available", true).maybeSingle();
       if (error) toast.error("Could not load this artist. Please try again.");
@@ -128,7 +128,7 @@ const BookingPage = () => {
         bookingAttempt.current = { fingerprint, key: crypto.randomUUID() };
       }
       const idempotencyKey = bookingAttempt.current.key;
-      const { data: holdRows, error: holdError } = await supabase.rpc("create_booking_hold", {
+      const { data: holdRows, error: holdError } = await (supabase as any).rpc("create_booking_hold", {
         p_artist_id: artistDbId,
         p_starts_at: startsAt,
         p_ends_at: endsAt,
