@@ -25,6 +25,38 @@ export function toKolkataInterval(date: string, time: string, durationHours: num
   return { startsAt, endsAt };
 }
 
+const BOOKING_ATTEMPT_STORAGE_KEY = "tart_booking_attempt_v1";
+
+/** Reuse an idempotency key for the same form across retries and page reloads. */
+export function getBookingIdempotencyKey(fingerprint: string): string {
+  try {
+    const stored = sessionStorage.getItem(BOOKING_ATTEMPT_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as { fingerprint?: string; key?: string };
+      if (parsed.fingerprint === fingerprint && typeof parsed.key === "string" && parsed.key.length >= 16) {
+        return parsed.key;
+      }
+    }
+    const key = crypto.randomUUID();
+    sessionStorage.setItem(BOOKING_ATTEMPT_STORAGE_KEY, JSON.stringify({ fingerprint, key }));
+    return key;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+/** Clear only the matching attempt after verified completion or a confirmed expired hold. */
+export function clearBookingIdempotencyKey(fingerprint: string): void {
+  try {
+    const stored = sessionStorage.getItem(BOOKING_ATTEMPT_STORAGE_KEY);
+    if (!stored) return;
+    const parsed = JSON.parse(stored) as { fingerprint?: string };
+    if (parsed.fingerprint === fingerprint) sessionStorage.removeItem(BOOKING_ATTEMPT_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable; the next attempt will generate a fresh key.
+  }
+}
+
 export interface BookingInput { date: string; time: string; style: string; placement: string; description: string }
 
 /** Returns an error message, or null when the booking input is valid. */
