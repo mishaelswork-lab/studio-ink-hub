@@ -1,6 +1,6 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { validateBookingInput, isVerifiedPayment, toKolkataTimestamp } from "@/lib/bookingFlow";
+import { validateBookingInput, isVerifiedPayment, toKolkataInterval } from "@/lib/bookingFlow";
 import { ArrowLeft } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -111,9 +111,9 @@ const BookingPage = () => {
     let checkoutOpened = false;
 
     try {
-      const startsAt = toKolkataTimestamp(form.date, form.time);
-      if (!startsAt) throw new Error("Please choose a valid appointment date and time.");
-      const endsAt = new Date(new Date(startsAt).getTime() + form.durationHours * 60 * 60 * 1000).toISOString();
+      const appointment = toKolkataInterval(form.date, form.time, form.durationHours);
+      if (!appointment) throw new Error("Please choose a valid appointment date, time and duration.");
+      const { startsAt, endsAt } = appointment;
 
       // Record the exact booking-consent version before creating a hold.
       const { error: consentError } = await supabase.from("consent_records").insert({
