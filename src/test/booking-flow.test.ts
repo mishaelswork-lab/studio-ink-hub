@@ -15,7 +15,7 @@ describe("booking flow rules", () => {
     expect(toKolkataTimestamp("20-12-2026", "2:00 PM")).toBeNull();
     expect(toKolkataTimestamp("2026-12-20", "25:00")).toBeNull();
   });
-  it("builds a valid appointment interval for the selected duration", async () => {
+  it("builds a valid appointment interval for the selected duration", () => {
     expect(toKolkataInterval("2026-12-20", "2:00 PM", 2)).toEqual({
       startsAt: "2026-12-20T14:00:00+05:30",
       endsAt: "2026-12-20T10:30:00.000Z",
