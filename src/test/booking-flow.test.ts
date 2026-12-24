@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toKolkataTimestamp, validateBookingInput, isVerifiedPayment } from "@/lib/bookingFlow";
+import { toKolkataTimestamp, toKolkataInterval, validateBookingInput, isVerifiedPayment } from "@/lib/bookingFlow";
 
 const now = new Date("2026-12-10T04:00:00Z"); // 09:30 IST
 const base = { date: "2026-12-20", time: "2:00 PM", style: "Fine line", placement: "Arm", description: "Small rose" };
@@ -14,6 +14,14 @@ describe("booking flow rules", () => {
     expect(toKolkataTimestamp("2026-02-30", "2:00 PM")).toBeNull();
     expect(toKolkataTimestamp("20-12-2026", "2:00 PM")).toBeNull();
     expect(toKolkataTimestamp("2026-12-20", "25:00")).toBeNull();
+  });
+  it("builds a valid appointment interval for the selected duration", async () => {
+    expect(toKolkataInterval("2026-12-20", "2:00 PM", 2)).toEqual({
+      startsAt: "2026-12-20T14:00:00+05:30",
+      endsAt: "2026-12-20T10:30:00.000Z",
+    });
+    expect(toKolkataInterval("2026-12-20", "2:00 PM", 0)).toBeNull();
+    expect(toKolkataInterval("2026-12-20", "2:00 PM", 9)).toBeNull();
   });
   it("accepts a valid future booking", () => expect(validateBookingInput(base, now)).toBeNull());
   it("rejects past, too-far and empty bookings", () => {
