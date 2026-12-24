@@ -16,6 +16,15 @@ export function toKolkataTimestamp(date: string, time: string): string | null {
   return `${date}T${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:00${KOLKATA_OFFSET}`;
 }
 
+/** Build a validated appointment interval in the platform's booking timezone. */
+export function toKolkataInterval(date: string, time: string, durationHours: number): { startsAt: string; endsAt: string } | null {
+  if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8) return null;
+  const startsAt = toKolkataTimestamp(date, time);
+  if (!startsAt) return null;
+  const endsAt = new Date(new Date(startsAt).getTime() + durationHours * 60 * 60 * 1000).toISOString();
+  return { startsAt, endsAt };
+}
+
 export interface BookingInput { date: string; time: string; style: string; placement: string; description: string }
 
 /** Returns an error message, or null when the booking input is valid. */
