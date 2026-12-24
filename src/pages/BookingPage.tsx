@@ -1,8 +1,8 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { validateBookingInput, isVerifiedPayment, toKolkataInterval } from "@/lib/bookingFlow";
+import { validateBookingInput, isVerifiedPayment, toKolkataInterval, getBookingIdempotencyKey, clearBookingIdempotencyKey } from "@/lib/bookingFlow";
 import { ArrowLeft } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
@@ -27,7 +27,6 @@ const BookingPage = () => {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [waiverAccepted, setWaiverAccepted] = useState(false);
-  const bookingAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const [form, setForm] = useState({
     serviceType: "Tattoo", date: "", time: "", durationHours: 2, style: "", placement: "", size: "Medium", description: "",
   });
@@ -124,10 +123,7 @@ const BookingPage = () => {
 
       // The database owns booking creation, availability checks, blocks and slot locking.
       const fingerprint = JSON.stringify({ artistDbId, ...form });
-      if (!bookingAttempt.current || bookingAttempt.current.fingerprint !== fingerprint) {
-        bookingAttempt.current = { fingerprint, key: crypto.randomUUID() };
-      }
-      const idempotencyKey = bookingAttempt.current.key;
+      const idempotencyKey = getBookingIdempotencyKey(fingerprint);
       const { data: holdRows, error: holdError } = await (supabase as any).rpc("create_booking_hold", {
         p_artist_id: artistDbId,
         p_starts_at: startsAt,
@@ -150,7 +146,7 @@ const BookingPage = () => {
 
       if (orderRes.error || orderRes.data?.error || !orderRes.data?.order_id) {
         const orderError = String(orderRes.data?.error || orderRes.error?.message || "");
-        if (orderError.toLowerCase().includes("hold expired")) bookingAttempt.current = null;
+        if (orderError.toLowerCase().includes("hold expired")) clearBookingIdempotencyKey(fingerprint);
         toast.error(orderError || "Payment could not be started. Your 15-minute appointment hold is temporary; please retry shortly.");
         return;
       }
@@ -182,7 +178,7 @@ const BookingPage = () => {
               toast.error("We couldn't confirm your payment yet. If money was taken, it will be checked and your booking updated.");
               return;
             }
-            bookingAttempt.current = null;
+            clearBookingIdempotencyKey(fingerprint);
             toast.success("Payment successful! Booking confirmed.", { description: "The artist will review your appointment." });
             sendPushNotification("🎨 Booking Confirmed!", `Excellent choice! Your session with ${artistName} is confirmed. You're going to love it!`);
             navigate("/dashboard");
