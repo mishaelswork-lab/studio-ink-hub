@@ -86,7 +86,7 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
               window.location.reload();
               resolve();
             } catch (e) {
-              toast.error("Payment captured, but activation failed. Contact support.");
+              toast.error("Payment verification did not complete. If funds were deducted, do not pay again; contact support.");
               reject(e);
             }
           },
@@ -94,7 +94,7 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
         rzp.open();
       });
     } catch (e) {
-      if ((e as Error)?.message !== "cancelled") toast.error("Could not complete subscription");
+      if (!["cancelled", "payment_verification_failed"].includes((e as Error)?.message)) toast.error("Could not complete subscription");
     } finally {
       setLoading(false);
     }
@@ -109,8 +109,8 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
             <div className="flex-1">
               <h3 className="text-foreground font-semibold mb-1">Upgrade to Premium — ₹{membershipPrice} lifetime</h3>
               <ul className="text-muted-foreground text-sm space-y-1">
-                <li className="flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-gold" /> Slashed cover charges on all bookings</li>
-                <li className="flex items-center gap-1.5"><MessageSquare className="w-3.5 h-3.5 text-gold" /> Unlimited artist chats</li>
+                <li className="flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-gold" /> 10% off platform cover charges</li>
+                <li className="flex items-center gap-1.5"><MessageSquare className="w-3.5 h-3.5 text-gold" /> Member access to eligible artist conversations</li>
                 <li className="flex items-center gap-1.5"><IndianRupee className="w-3.5 h-3.5 text-gold" /> Exclusive member discounts</li>
               </ul>
               {showChatTrigger && chatsRemaining !== undefined && (
@@ -144,7 +144,7 @@ export const MembershipBanner = ({ chatsRemaining, showChatTrigger }: Props) => 
           </div>
           <Button variant="gold" className="w-full gap-2" onClick={handleSubscribe} disabled={loading}>
             <Crown className="w-4 h-4" />
-            {loading ? "Activating..." : "Join for ₹{membershipPrice} — Lifetime"}
+            {loading ? "Activating..." : `Join for ₹${membershipPrice} — Lifetime`}
           </Button>
           <p className="text-muted-foreground text-xs text-center">One-time payment. Lifetime membership; no recurring billing.</p>
         </div>
