@@ -25,6 +25,45 @@ export function toKolkataInterval(date: string, time: string, durationHours: num
   return { startsAt, endsAt };
 }
 
+export interface BookingPaymentOrder {
+  order_id: string;
+  key_id: string;
+  amount: number;
+  currency: string;
+}
+
+const bookingOrderStorageKey = (bookingId: string) => `tart_booking_order_${bookingId}`;
+
+/** Reuse a still-live Razorpay order when the user retries checkout for the same hold. */
+export function readCachedBookingOrder(bookingId: string, holdExpiresAt: string): BookingPaymentOrder | null {
+  if (new Date(holdExpiresAt).getTime() <= Date.now()) return null;
+  try {
+    const raw = sessionStorage.getItem(bookingOrderStorageKey(bookingId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as BookingPaymentOrder;
+    if (!value.order_id || !value.key_id || !Number.isSafeInteger(value.amount) || value.amount <= 0 || value.currency !== "INR") return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheBookingOrder(bookingId: string, order: BookingPaymentOrder): void {
+  try {
+    sessionStorage.setItem(bookingOrderStorageKey(bookingId), JSON.stringify(order));
+  } catch {
+    // The order remains usable in this page even when browser storage is blocked.
+  }
+}
+
+export function clearCachedBookingOrder(bookingId: string): void {
+  try {
+    sessionStorage.removeItem(bookingOrderStorageKey(bookingId));
+  } catch {
+    // Ignore unavailable browser storage.
+  }
+}
+
 const BOOKING_ATTEMPT_STORAGE_KEY = "tart_booking_attempt_v1";
 
 /** Reuse an idempotency key for the same form across retries and page reloads. */
