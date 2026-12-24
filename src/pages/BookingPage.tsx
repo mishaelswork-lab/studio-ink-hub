@@ -155,7 +155,7 @@ const BookingPage = () => {
           return;
         }
         order = {
-          order_id: order.order_id,
+          order_id: orderRes.data.order_id,
           key_id: orderRes.data.key_id,
           amount: Number(orderRes.data.amount),
           currency: orderRes.data.currency,
@@ -178,7 +178,7 @@ const BookingPage = () => {
         currency: order.currency,
         name: "Tart",
         description: `Cover Charge - ${artistName}`,
-        order_id: orderRes.data.order_id,
+        order_id: order.order_id,
         handler: async (response: any) => {
           setPaying(true);
           try {
