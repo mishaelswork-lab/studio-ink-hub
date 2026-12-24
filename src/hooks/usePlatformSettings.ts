@@ -6,7 +6,9 @@ export type PlatformSettings = {
     cover_charge: number;
     commission_percent: number;
     membership_price: number;
-    membership_months: number;
+    membership_duration: "lifetime" | string;
+    membership_months: number | null;
+    member_cover_charge_discount_percent: number;
     featured_boost_price: number;
     featured_boost_days: number;
   };
@@ -35,11 +37,13 @@ export type PlatformSettings = {
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
   pricing: {
-    cover_charge: 500,
+    cover_charge: 49,
     commission_percent: 15,
-    membership_price: 199,
-    membership_months: 3,
-    featured_boost_price: 999,
+    membership_price: 399,
+    membership_duration: "lifetime",
+    membership_months: null,
+    member_cover_charge_discount_percent: 10,
+    featured_boost_price: 499,
     featured_boost_days: 30,
   },
   limits: { guest_design_limit: 30, max_upload_mb: 10, booking_window_days: 60 },
