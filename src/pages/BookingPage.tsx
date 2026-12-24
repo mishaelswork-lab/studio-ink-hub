@@ -1,6 +1,6 @@
 import { QuotesLoader } from "@/components/QuotesLoader";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { validateBookingInput, isVerifiedPayment } from "@/lib/bookingFlow";
+import { validateBookingInput, isVerifiedPayment, toKolkataInterval, getBookingIdempotencyKey, clearBookingIdempotencyKey, readCachedBookingOrder, cacheBookingOrder, clearCachedBookingOrder } from "@/lib/bookingFlow";
 import { ArrowLeft } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,8 @@ import { Navbar } from "@/components/layout/Navbar";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Input } from "@/components/ui/input";
 import { useMembership } from "@/hooks/useMembership";
-import { Crown } from "lucide-react";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 
 declare global {
   interface Window {
@@ -23,21 +22,22 @@ const BookingPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isMember } = useMembership();
+  const { settings } = usePlatformSettings();
   const [dbArtist, setDbArtist] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
-  const [referralCode, setReferralCode] = useState("");
-  const [referralDiscount, setReferralDiscount] = useState(0);
-  const [referralChecked, setReferralChecked] = useState(false);
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [form, setForm] = useState({
-    serviceType: "Tattoo", date: "", time: "", style: "", placement: "", size: "Medium", description: "",
+    serviceType: "Tattoo", date: "", time: "", durationHours: 2, style: "", placement: "", size: "Medium", description: "",
   });
 
   useEffect(() => {
     if (!artistId) { setLoading(false); return; }
     const fetchArtist = async () => {
-      const { data } = await supabase.from("artists").select("*").eq("id", artistId).eq("application_status", "approved").eq("available", true).maybeSingle();
+      const { data, error } = await (supabase as any).from("artists")
+        .select("id,name,specialty,studio_name,hourly_rate,available,status")
+        .eq("id", artistId).eq("status", "active").eq("available", true).maybeSingle();
+      if (error) toast.error("Could not load this artist. Please try again.");
       setDbArtist(data);
       setLoading(false);
     };
@@ -59,30 +59,11 @@ const BookingPage = () => {
   const artistStudio = artist.studio_name;
   const artistDbId = dbArtist?.id;
 
-  const applyReferral = async () => {
-    if (!referralCode.trim() || !user) return;
-    const { data } = await supabase
-      .from("referrals")
-      .select("*")
-      .eq("referral_code", referralCode.trim().toUpperCase())
-      .eq("used", false)
-      .maybeSingle();
-
-    if (data && data.referrer_id !== user.id) {
-      setReferralDiscount(data.discount_amount);
-      setReferralChecked(true);
-      toast.success(`₹${data.discount_amount} discount applied!`);
-    } else if (data && data.referrer_id === user.id) {
-      toast.error("You cannot use your own referral code");
-      setReferralChecked(true);
-    } else {
-      toast.error("Invalid or already used referral code");
-      setReferralChecked(true);
-    }
-  };
-
-  const baseCover = isMember ? 250 : 500;
-  const coverCharge = Math.max(0, baseCover - referralDiscount);
+  const baseCover = Number(settings.pricing.cover_charge ?? 49);
+  const memberDiscountPercent = Number(settings.pricing.member_cover_charge_discount_percent ?? 10);
+  const coverCharge = isMember
+    ? Math.round(baseCover * (100 - memberDiscountPercent)) / 100
+    : baseCover;
 
   const sendPushNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
@@ -129,47 +110,60 @@ const BookingPage = () => {
     let checkoutOpened = false;
 
     try {
-      const { data: booking, error: bookingErr } = await supabase.from("bookings").insert({
-        customer_id: user.id,
-        artist_id: artistDbId,
-        customer_name: user.user_metadata?.display_name || user.email || "Customer",
-        date: form.date,
-        time: form.time,
-        style: `[${form.serviceType}] ${form.style}`,
-        placement: form.placement,
-        size: form.size,
-        description: form.description,
-        total_estimate: artistRate * 2,
-      }).select().single();
+      const appointment = toKolkataInterval(form.date, form.time, form.durationHours);
+      if (!appointment) throw new Error("Please choose a valid appointment date, time and duration.");
+      const { startsAt, endsAt } = appointment;
 
-      if (bookingErr) throw bookingErr;
-
-      await supabase.from("consent_records").insert({
+      // Record the exact booking-consent version before creating a hold.
+      const { error: consentError } = await supabase.from("consent_records").insert({
         user_id: user.id, purpose: "booking_waiver", granted: true,
         policy_version: "terms-21-2026-12", user_agent: navigator.userAgent.slice(0, 300),
       });
+      if (consentError) throw new Error("We couldn't record your booking consent. Please try again.");
 
-      // Referral discounts are validated and consumed server-side when the
-      // payment is settled — the browser only supplies the code the user typed.
-
-      const orderRes = await supabase.functions.invoke("create-razorpay-order", {
-        body: {
-          payment_type: "cover_charge",
-          booking_id: booking.id,
-          referral_code: referralCode || undefined,
-        },
+      // The database owns booking creation, availability checks, blocks and slot locking.
+      const fingerprint = JSON.stringify({ artistDbId, ...form });
+      const idempotencyKey = getBookingIdempotencyKey(fingerprint);
+      const { data: holdRows, error: holdError } = await (supabase as any).rpc("create_booking_hold", {
+        p_artist_id: artistDbId,
+        p_starts_at: startsAt,
+        p_ends_at: endsAt,
+        p_service_type: form.serviceType,
+        p_brief: `Style: ${form.style.trim()}\n\n${form.description.trim()}`,
+        p_placement: form.placement.trim(),
+        p_size_description: form.size,
+        p_idempotency_key: idempotencyKey,
       });
-
-      if (orderRes.data?.free) {
-        // Server validated the referral and settled the charge itself.
-        toast.success("Booking confirmed! Referral discount covered the charge.", { description: `Your session with ${artistName} is set.` });
-        navigate("/dashboard");
-        return;
+      if (holdError) throw holdError;
+      const hold = Array.isArray(holdRows) ? holdRows[0] : holdRows;
+      if (!hold?.booking_id || hold.booking_status !== "held" || !hold.hold_expires_at) {
+        throw new Error("The appointment hold could not be confirmed. Please choose the slot again.");
       }
 
-      if (orderRes.error || orderRes.data?.error || !orderRes.data?.order_id) {
-        toast.error("Payment could not be started. Your booking is saved as unpaid — please try again from your dashboard.");
-        return;
+      let order = readCachedBookingOrder(hold.booking_id, hold.hold_expires_at);
+      if (!order) {
+        const orderRes = await supabase.functions.invoke("create-razorpay-order", {
+          body: { payment_type: "cover_charge", booking_id: hold.booking_id },
+        });
+        if (orderRes.error || orderRes.data?.error || !orderRes.data?.order_id) {
+          const orderError = String(orderRes.data?.error || orderRes.error?.message || "");
+          if (orderError.toLowerCase().includes("hold expired")) {
+            clearBookingIdempotencyKey(fingerprint);
+            clearCachedBookingOrder(hold.booking_id);
+          }
+          toast.error(orderError || "Payment could not be started. Your 15-minute appointment hold is temporary; please retry shortly.");
+          return;
+        }
+        order = {
+          order_id: orderRes.data.order_id,
+          key_id: orderRes.data.key_id,
+          amount: Number(orderRes.data.amount),
+          currency: orderRes.data.currency,
+        };
+        if (!order.key_id || !Number.isSafeInteger(order.amount) || order.amount <= 0 || order.currency !== "INR") {
+          throw new Error("Payment order details were invalid. Please contact support before retrying.");
+        }
+        cacheBookingOrder(hold.booking_id, order);
       }
 
       const loaded = await loadRazorpayScript();
@@ -179,12 +173,12 @@ const BookingPage = () => {
       }
 
       const options = {
-        key: orderRes.data.key_id,
-        amount: orderRes.data.amount,
-        currency: orderRes.data.currency,
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency,
         name: "Tart",
-        description: `Cover Charge - ${artistName}${referralDiscount > 0 ? ` (₹${referralDiscount} off)` : ""}`,
-        order_id: orderRes.data.order_id,
+        description: `Cover Charge - ${artistName}`,
+        order_id: order.order_id,
         handler: async (response: any) => {
           setPaying(true);
           try {
@@ -199,6 +193,8 @@ const BookingPage = () => {
               toast.error("We couldn't confirm your payment yet. If money was taken, it will be checked and your booking updated.");
               return;
             }
+            clearBookingIdempotencyKey(fingerprint);
+            clearCachedBookingOrder(hold.booking_id);
             toast.success("Payment successful! Booking confirmed.", { description: "The artist will review your appointment." });
             sendPushNotification("🎨 Booking Confirmed!", `Excellent choice! Your session with ${artistName} is confirmed. You're going to love it!`);
             navigate("/dashboard");
@@ -274,6 +270,13 @@ const BookingPage = () => {
             </div>
 
             <div>
+              <label className="text-sm text-muted-foreground mb-1.5 block">Appointment duration</label>
+              <select value={form.durationHours} onChange={e => setForm(p => ({ ...p, durationHours: Number(e.target.value) }))} className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold">
+                {[1,2,3,4,5,6,7,8].map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>)}
+              </select>
+            </div>
+
+            <div>
               <label className="text-sm text-muted-foreground mb-1.5 block">{form.serviceType === "Piercing" ? "Piercing type" : "Art Style"}</label>
               <input type="text" required placeholder={form.serviceType === "Piercing" ? "e.g. Helix, Septum, Nostril..." : "e.g. Japanese Dragon, Mandala..."} value={form.style} onChange={e => setForm(p => ({...p, style: e.target.value}))} className="w-full h-10 px-3 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground" />
             </div>
@@ -296,54 +299,26 @@ const BookingPage = () => {
               <textarea required rows={3} placeholder="Describe your idea in detail..." value={form.description} onChange={e => setForm(p => ({...p, description: e.target.value}))} className="w-full px-3 py-2 rounded-md bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-gold placeholder:text-muted-foreground resize-none" />
             </div>
 
-            {/* Referral Code */}
-            <div>
-              <label className="text-sm text-muted-foreground mb-1.5 block">Have a referral code?</label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Enter code e.g. ART1A2B3C"
-                  value={referralCode}
-                  onChange={e => { setReferralCode(e.target.value); setReferralChecked(false); setReferralDiscount(0); }}
-                  className="bg-secondary border-border text-foreground"
-                />
-                <Button type="button" variant="gold-outline" size="sm" onClick={applyReferral} disabled={!referralCode.trim() || referralChecked}>
-                  Apply
-                </Button>
-              </div>
-              {referralDiscount > 0 && <p className="text-emerald-400 text-xs mt-1">✓ ₹{referralDiscount} discount applied</p>}
-            </div>
-
             <div className="bg-secondary/50 rounded-md p-4 border border-border">
               <div className="flex justify-between text-sm mb-1">
                 <span className="text-muted-foreground">Cover Charge</span>
-                {isMember ? (
-                  <span className="text-foreground font-medium"><span className="line-through text-muted-foreground mr-1.5">₹500</span>₹250</span>
-                ) : (
-                  <span className="text-foreground font-medium">₹500</span>
-                )}
+                <span className="text-foreground font-medium">₹{baseCover.toFixed(2)}</span>
               </div>
               {isMember && (
                 <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gold flex items-center gap-1"><Crown className="w-3 h-3" /> Member Discount</span>
-                  <span className="text-gold font-medium">-₹250</span>
-                </div>
-              )}
-              {referralDiscount > 0 && (
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-emerald-400">Referral Discount</span>
-                  <span className="text-emerald-400 font-medium">-₹{referralDiscount}</span>
+                  <span className="text-gold">Member Discount ({memberDiscountPercent}%)</span>
+                  <span className="text-gold font-medium">-₹{(baseCover - coverCharge).toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm mb-1">
-                <span className="text-muted-foreground font-semibold">Total</span>
-                <span className="text-foreground font-bold">₹{coverCharge}</span>
+                <span className="text-muted-foreground font-semibold">Cover charge due</span>
+                <span className="text-foreground font-bold">₹{coverCharge.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm mt-2 pt-2 border-t border-border">
                 <span className="text-muted-foreground">Artist Rate</span>
                 <span className="text-foreground">₹{artistRate}/hr</span>
               </div>
-              <p className="text-muted-foreground text-xs mt-2">Final price will be discussed with the artist after confirmation.</p>
-              {!isMember && <p className="text-gold text-xs mt-1">💡 Premium members pay only ₹250 cover charge!</p>}
+              <p className="text-muted-foreground text-xs mt-2">Estimated artist fee for {form.durationHours} hours: ₹{(Number(artistRate || 0) * form.durationHours).toLocaleString("en-IN")}. Final price is agreed with the artist. The cover charge is collected separately.</p>
             </div>
 
             <label className="flex items-start gap-3 text-xs text-muted-foreground cursor-pointer">

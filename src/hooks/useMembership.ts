@@ -10,11 +10,18 @@ export const useMembership = () => {
   const [chatCount, setChatCount] = useState(0);
 
   useEffect(() => {
-    if (!user) { setLoading(false); return; }
+    if (!user) {
+      setMembership(null);
+      setIsMember(false);
+      setChatCount(0);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     const fetch = async () => {
       const [{ data: mem }, { data: prof }] = await Promise.all([
-        supabase.from("memberships").select("*").eq("user_id", user.id).eq("status", "active").gte("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("profiles").select("chat_count").eq("user_id", user.id).maybeSingle(),
+        supabase.from("memberships").select("*").eq("user_id", user.id).eq("status", "active").or(`expires_at.is.null,expires_at.gte.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("profiles").select("chat_count").eq("id", user.id).maybeSingle(),
       ]);
       setMembership(mem);
       setIsMember(!!mem);
@@ -31,7 +38,7 @@ export const useMembership = () => {
   // re-read it so the UI stays in sync after a chat starts.
   const incrementChatCount = async () => {
     if (!user || isMember) return;
-    const { data: prof } = await supabase.from("profiles").select("chat_count").eq("user_id", user.id).maybeSingle();
+    const { data: prof } = await supabase.from("profiles").select("chat_count").eq("id", user.id).maybeSingle();
     setChatCount(prof?.chat_count ?? 0);
   };
 
